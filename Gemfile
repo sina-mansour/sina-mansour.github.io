@@ -3,11 +3,14 @@ source "https://rubygems.org"
 # Use a modern local Jekyll version
 gem "jekyll", "~> 4.3.3"
 
+# Part of Ruby's standard library up to Ruby 3.3; separate gems from Ruby 3.4
+gem "base64"
+gem "bigdecimal"
+gem "csv"
+
 group :jekyll_plugins do
   gem "jekyll-feed"
   gem "jekyll-sitemap"
-  gem "jekyll-paginate-v2"
-  gem "jekyll-gist"
   gem "jekyll-redirect-from"
   # gem "hawkins"
 end
