@@ -1,2 +1,13 @@
+# build output and caches
 _site/
+.jekyll-cache/
+.jekyll-metadata
+.sass-cache/
 
+# locally installed gems
+.bundle/
+vendor/
+
+# editor files
+*.sublime-project
+*.sublime-workspace
