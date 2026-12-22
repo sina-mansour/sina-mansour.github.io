@@ -61,6 +61,7 @@ Download the CV as a [📜 PDF doucument 📜](/files/sina_mansour_cv_recent.pdf
   <summary>🌟 <strong>Grants and Awards</strong></summary>
   <div markdown="1">
 
+  * 2026: Awarded the [Singapore Open Research Award](https://libguides.ntu.edu.sg/SGORawards2026/Mansour) for the project "Spectral Brain Charts: Processing Large-scale Multinational Brain Imaging Datasets to Form a Harmonised Openly Accessible Model of Healthy Brain Growth".
   * 2025: Awarded the [NMRC's Open Fund - Young Individual Research Grant](https://www.nmrc.sg/grants/competitive-research-grants/of-yirg/) (Amount funded: $315K SGD) for a project exploring benefits of novel normative modeling approaches for Alzheimer's Disease.
   * 2025: Awarded the Merit Abstract Award at [OHBM 2025](https://www.humanbrainmapping.org/i4a/pages/index.cfm?pageid=4319).
   * 2023: Awarded the Runner-Up Open Science Trainee Prize from [the Neuro-Irv and Helga Cooper Foundation](https://www.mcgill.ca/neuro/open-science/open-science-awards-and-prizes/neuro-irv-and-helga-cooper-foundation-open-science-prizes).
@@ -94,6 +95,7 @@ mathematical sciences
   <div markdown="1">
 
   * Yeo, B. T. T., **Mansour L., S.**, Zhou, J., Chen, C., Zalesky, A., & Di Biase, M. (2024) [*Normative reference model and uses*](https://digitalhub.ipos.gov.sg/FAMN/eservice/IP4SG/CM_UrlRewrite?p=c55988c3-5b07-4bde-a9f7-0da8445f49de)  (Patent application No. 10202401839Y). National University of Singapore & The University of Melbourne. Pending.
+  * **Mansour L., S.**. (2026). [*SpectraNorm: a Python package for spectral normative modeling*](https://sina-mansour.github.io/spectranorm/)  (Software). Zenodo. [DOI: 10.5281/zenodo.22078039](https://doi.org/10.5281/zenodo.22078039)
   * **Mansour L., S.**, Bryant, A. G., Jeganathan, J., Kai, J., Kuehn, T., ..., & Arun, A. (2024). [*Cerebro Brain Viewer*](https://cerebro-viewer.readthedocs.io/)  (Software). Zenodo. [DOI: 10.5281/zenodo.7885668](https://doi.org/10.5281/zenodo.7885668)
   * **Mansour L., S.**. (2023). [*Connectome Spatial Smoothing*](https://github.com/sina-mansour/connectome-spatial-smoothing)  (Software). Zenodo. [DOI: 10.5281/zenodo.5746618](https://doi.org/10.5281/zenodo.5746618)
 
