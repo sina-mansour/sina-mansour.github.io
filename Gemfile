@@ -7,6 +7,8 @@ gem "jekyll", "~> 4.3.3"
 gem "base64"
 gem "bigdecimal"
 gem "csv"
+# Leaves the standard library in Ruby 4.0; listed to silence the notice
+gem "logger"
 
 # The Sass compiler and its protobuf library. google-protobuf 3.x has no
 # prebuilt build for Ruby 3.4, so 4.x is required. sass-embedded is held at
