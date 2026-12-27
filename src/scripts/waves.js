@@ -12,11 +12,11 @@ import { sample } from './colourmap.js';
 // as shares of the height; how high a band swells, as a share of the height;
 // how many crests fit in the width; how fast they roll; how strong the fill
 // under a band and the line on it are; over what share of the height the
-// fill fades out below a band (0: it does not fade); how far the colours
-// drift in a second.
+// fill fades out below a band (0: it does not fade); how bright the colours
+// are, 1 being the map's own; how far the colours drift in a second.
 const KINDS = {
-  portrait: { bands: 6, top: 0.14, bottom: 0.9, swell: 0.06, crests: 1.5, speed: 0.75, fill: 0.3, line: 0.85, fade: 0, drift: 0.035 },
-  card: { bands: 5, top: 0.3, bottom: 0.94, swell: 0.08, crests: 1.1, speed: 0.55, fill: 0.62, line: 0, fade: 0.34, drift: 0.03 },
+  portrait: { bands: 6, top: 0.14, bottom: 0.9, swell: 0.06, crests: 1.5, speed: 0.75, fill: 0.27, line: 0.4, fade: 0, tone: 0.8, drift: 0.035 },
+  card: { bands: 5, top: 0.3, bottom: 0.94, swell: 0.08, crests: 1.1, speed: 0.55, fill: 0.62, line: 0, fade: 0.34, tone: 1, drift: 0.03 },
 };
 const STEP = 5; // pixels between two points of a band
 const SHARPEST = 2; // most canvas pixels drawn for one pixel of the page
@@ -64,7 +64,7 @@ function draw(state, seconds) {
       if (x === 0) context.moveTo(x, y);
       else context.lineTo(x, y);
     }
-    const [red, green, blue] = sample(backAndForth(share * 0.9 + time * kind.drift));
+    const [red, green, blue] = sample(backAndForth(share * 0.9 + time * kind.drift)).map((part) => Math.round(part * kind.tone));
     if (kind.line > 0) {
       context.strokeStyle = `rgba(${red}, ${green}, ${blue}, ${kind.line})`;
       context.lineWidth = 1.5;
@@ -112,10 +112,9 @@ function setUp() {
     const state = { context: canvas.getContext('2d'), kind, width: 1, height: 1, inView: true, offset: drawn.size * 7.3 + 3 };
     drawn.set(canvas, state);
     fit(canvas, state);
-    if (still) {
-      draw(state, 0);
-      continue;
-    }
+    // Drawn at once, so that a picture is never seen without its waves.
+    draw(state, performance.now() / 1000);
+    if (still) continue;
     seen.observe(canvas);
     sized.observe(canvas);
   }
@@ -138,6 +137,11 @@ export function startWaves() {
       if (state) fit(entry.target, state);
     }
   });
+  // The first page is set up as soon as this runs, and a later one as soon
+  // as it is in the document: the router's "page-load" waits for every
+  // image of the page, which left the waves missing for a moment.
+  setUp();
+  document.addEventListener('astro:after-swap', setUp);
   document.addEventListener('astro:page-load', setUp);
   // Under reduced motion nothing redraws by itself, so a new size does.
   window.addEventListener('resize', () => {
@@ -145,7 +149,7 @@ export function startWaves() {
     for (const [canvas, state] of drawn) {
       if (!canvas.isConnected) continue;
       fit(canvas, state);
-      draw(state, 0);
+      draw(state, performance.now() / 1000);
     }
   });
 }

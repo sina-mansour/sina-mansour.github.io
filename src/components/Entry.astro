@@ -17,7 +17,7 @@ interface Props {
 const { entry, kind, tags = [], back } = Astro.props;
 const { Content } = await render(entry);
 const title = plain(entry.data.title);
-// The work itself (a DOI or the publisher's page), linked in front of the venue.
+// The work itself (a DOI or the publisher's page), linked after the venue.
 const work: string | undefined = entry.data.paperurl;
 const workLabel = kind === 'Publication' ? 'Read the paper' : 'Open the link';
 const authors = entry.data.permalink ? authorsOf(entry.data.permalink) : undefined;
@@ -71,17 +71,16 @@ const description = summary(entry.data.excerpt || entry.body, 190) || `${kind} Â
       )
     }
     <p class="entry-meta">
-      {
-        work && (
-          <a class="work-link" href={work} rel="noopener" title={work.replace(/^https?:\/\//, '')}>
-            <Icon name="link" />
-            {workLabel}
-          </a>
-        )
-      }
       <span>
         {plain(entry.data.venue)}{entry.data.location ? ` Â· ${entry.data.location}` : ''}
       </span>
+      {
+        work && (
+          <a class="work-link" href={work} rel="noopener" aria-label={workLabel} title={`${workLabel}: ${work.replace(/^https?:\/\//, '')}`}>
+            <Icon name="link" />
+          </a>
+        )
+      }
     </p>
     {
       tags.length > 0 && (

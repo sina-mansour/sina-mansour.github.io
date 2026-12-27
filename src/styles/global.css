@@ -461,18 +461,41 @@ main {
   margin-bottom: 16px;
   border-bottom: 1px solid var(--line);
 }
-/* The portrait has no background of its own: in a thick white ring, with
-   waves rolling behind the head (src/scripts/waves.js) and the page showing
-   through between them. */
+/* The portrait is a disc in a thick white ring, with the photograph on one
+   side and the drawing on the other, neither with a background of its own:
+   blurred waves roll behind the head (src/scripts/waves.js) and the page
+   shows through between them. Like the logo's coin it turns to its other
+   side now and then, and when it is pointed at or pressed (the script in
+   index.astro counts the turns). */
 .portrait {
-  position: relative;
-  box-sizing: border-box;
+  display: block;
   width: clamp(140px, 13.5vw, 204px);
   aspect-ratio: 1;
-  border-radius: 50%;
-  border: 6px solid #fff;
-  overflow: hidden;
   margin: 0 auto 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+  perspective: 900px;
+}
+.portrait-turn {
+  display: block;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  border: 6px solid #fff;
+  border-radius: 50%;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(var(--turns, 0) * 180deg));
+  transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.portrait-waves {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  overflow: hidden;
 }
 .portrait canvas,
 .direction-image canvas {
@@ -481,12 +504,27 @@ main {
   width: 100%;
   height: 100%;
 }
-.portrait img {
-  position: relative;
+.portrait canvas {
+  /* wider than the disc, so that the blur does not thin out at its edge */
+  inset: -10px;
+  width: calc(100% + 20px);
+  height: calc(100% + 20px);
+  filter: blur(4px);
+}
+.portrait-side {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
+  border-radius: 50%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  transform: translateZ(1px);
+}
+.portrait-back {
+  transform: rotateY(180deg) translateZ(1px);
 }
 .who .name {
   font-family: var(--head);
@@ -981,26 +1019,26 @@ main {
 .authors-all {
   animation: appear 0.3s ease backwards;
 }
-/* Where the work appeared, with the way to the work itself in front of it:
-   a button, so that it is not missed. */
+/* Where the work appeared, and after it the way to the work itself: a
+   round button, so that it is not missed. */
 .entry-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 16px;
+  gap: 8px 12px;
   margin: 16px 0 0;
   color: var(--soft);
 }
 .work-link {
   display: inline-flex;
   align-items: center;
-  padding: 0.34em 0.95em 0.36em 0.8em;
+  justify-content: center;
+  width: 1.9em;
+  height: 1.9em;
   border: 1.5px solid var(--accent);
-  border-radius: 999px;
+  border-radius: 50%;
   color: var(--accent);
-  font-weight: 500;
   text-decoration: none;
-  white-space: nowrap;
 }
 .work-link:hover,
 .work-link:focus-visible {
@@ -1008,7 +1046,9 @@ main {
   color: #10181c;
 }
 .work-link .icon {
-  margin-right: 0.5em;
+  margin: 0;
+  width: 0.95em;
+  height: 0.95em;
 }
 .entry-body {
   margin-top: 28px;
@@ -1419,6 +1459,8 @@ main {
     width: 104px;
     margin: 0;
     grid-row: span 2;
+  }
+  .portrait-turn {
     border-width: 4px;
   }
   .coin {

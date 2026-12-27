@@ -7,6 +7,7 @@ import { allItems } from '../lib/content';
 import { site, affiliations, homeProfiles } from '../data/site';
 import { directions } from '../data/directions';
 import portrait from '../assets/portrait.webp';
+import portraitDrawn from '../assets/portrait-drawn.webp';
 import tracts from '../../images/high-res-tracts.png';
 import { link } from '../lib/paths';
 
@@ -30,10 +31,13 @@ const heaviest = new Set([...candidates].sort((a, b) => b.weight - a.weight).sli
   <div class="home">
     <div class="who">
       <div class="who-head">
-        <div class="portrait">
-          <canvas data-waves="portrait" aria-hidden="true"></canvas>
-          <Image src={portrait} alt={`Portrait of ${site.name}`} width={400} height={400} loading="eager" />
-        </div>
+        <button class="portrait" type="button" data-portrait aria-label={`Portrait of ${site.name}: switch between the photograph and the drawing`}>
+          <span class="portrait-turn">
+            <span class="portrait-waves"><canvas data-waves="portrait" aria-hidden="true"></canvas></span>
+            <Image class="portrait-side" src={portrait} alt="" width={400} height={400} loading="eager" />
+            <Image class="portrait-side portrait-back" src={portraitDrawn} alt="" width={400} height={400} loading="eager" />
+          </span>
+        </button>
         <p class="name">{site.name}</p>
         <p class="caption">{site.caption}</p>
       </div>
@@ -171,4 +175,38 @@ const heaviest = new Set([...candidates].sort((a, b) => b.weight - a.weight).sli
     }
   }
   document.addEventListener('astro:page-load', setUp);
+
+  // PORTRAIT: like the logo's coin it turns to its other side, from the
+  // photograph to the drawing and back: every ten seconds by itself, and
+  // when it is pointed at or pressed. Under reduced motion it does not turn
+  // by itself, and a press changes the side at once.
+  const EVERY = 10000;
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+  function wait() {
+    clearTimeout(waiting);
+    if (!document.querySelector('.portrait-turn')) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    waiting = setTimeout(() => (document.hidden ? wait() : turn()), EVERY);
+  }
+  function turn() {
+    const turning = document.querySelector<HTMLElement>('.portrait-turn');
+    if (!turning) return;
+    const turns = Number(turning.dataset.turns || 0) + 1;
+    turning.dataset.turns = String(turns);
+    turning.style.setProperty('--turns', String(turns));
+    wait();
+  }
+  function setUpPortrait() {
+    const portrait = document.querySelector<HTMLElement>('[data-portrait]');
+    if (portrait && !portrait.dataset.ready) {
+      portrait.dataset.ready = 'true';
+      // A finger's touch arrives as a press only, so it turns the disc once.
+      portrait.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'mouse') turn();
+      });
+      portrait.addEventListener('click', turn);
+    }
+    wait();
+  }
+  document.addEventListener('astro:page-load', setUpPortrait);
 </script>
