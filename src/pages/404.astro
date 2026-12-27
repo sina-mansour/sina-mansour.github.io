@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+import { link } from '../lib/paths';
+---
+
+<Base title="Page not found" description="This address does not lead anywhere on the site.">
+  <div class="page-head">
+    <h1>This page is not here</h1>
+    <p>
+      The link may come from an earlier version of the site, or the address may be mistyped. Everything published
+      is listed under <a href={link('/research/')}>Research</a>, and the <a href={link('/')}>home page</a> leads to the rest.
+    </p>
+  </div>
+</Base>

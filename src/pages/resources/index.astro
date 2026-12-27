@@ -1,0 +1,94 @@
+---
+import Base from '../../layouts/Base.astro';
+import { resources } from '../../data/resources';
+import { link } from '../../lib/paths';
+
+const address = (href: string) => (href.startsWith('/') ? link(href) : href);
+---
+
+<Base
+  title="Resources"
+  description="Resources developed for the community by Sina Mansour L.: open software, data and pretrained models, and educational material."
+>
+  <div class="page-head">
+    <h1>Resources</h1>
+    <p>Software, data and educational material developed for the community, free to use and build on.</p>
+  </div>
+
+  <div data-tabs>
+    <div class="tabs" role="tablist" aria-label="Kinds of resource">
+      {
+        resources.map((group, index) => (
+          <a
+            href={`#${group.id}`}
+            role="tab"
+            id={`tab-${group.id}`}
+            aria-controls={group.id}
+            aria-selected={String(index === 0)}
+          >
+            {group.title} <span class="n">{group.entries.length}</span>
+          </a>
+        ))
+      }
+    </div>
+
+    {
+      resources.map((group) => (
+        <section class="tab-panel" id={group.id} role="tabpanel" aria-labelledby={`tab-${group.id}`}>
+          <h2 class="tab-title">{group.title}</h2>
+          <p class="tab-intro">{group.intro}</p>
+          <ul class="rows">
+            {group.entries.map((entry) => (
+              <li>
+                <div>
+                  <span class="label">{entry.name}</span>
+                  <span class="when">{entry.year}</span>
+                </div>
+                <div>
+                  <p>{entry.text}</p>
+                  <p class="row-links">
+                    {entry.links.map((item) => (
+                      <a href={address(item.href)}>{item.label}</a>
+                    ))}
+                  </p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))
+    }
+  </div>
+</Base>
+
+<script>
+  // TABS: one group shown at a time, chosen by the part of the address after
+  // the hash, so each group can be linked to. Without scripts every group shows.
+  function setUp() {
+    const root = document.querySelector<HTMLElement>('[data-tabs]');
+    if (!root || root.dataset.ready) return;
+    root.dataset.ready = 'true';
+    const tabs = [...root.querySelectorAll<HTMLAnchorElement>('[role="tab"]')];
+    const panels = [...root.querySelectorAll<HTMLElement>('[role="tabpanel"]')];
+    const show = (id: string) => {
+      const chosen = panels.find((panel) => panel.id === id) || panels[0];
+      for (const panel of panels) panel.hidden = panel !== chosen;
+      for (const tab of tabs) tab.setAttribute('aria-selected', String(tab.hash === `#${chosen.id}`));
+    };
+    for (const tab of tabs) {
+      tab.addEventListener('click', (event) => {
+        event.preventDefault();
+        show(tab.hash.slice(1));
+        history.replaceState(history.state, '', tab.hash);
+      });
+    }
+    root.dataset.tabbed = 'true';
+    root.addEventListener('show-tab', () => show(location.hash.slice(1)));
+    show(location.hash.slice(1));
+  }
+  document.addEventListener('astro:page-load', setUp);
+  // An address typed or followed with another hash, while the page stays the same.
+  window.addEventListener('hashchange', () => {
+    document.querySelector('[data-tabs]')?.dispatchEvent(new CustomEvent('show-tab'));
+  });
+</script>

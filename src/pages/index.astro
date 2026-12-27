@@ -1,0 +1,134 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import ItemRow from '../components/ItemRow.astro';
+import Motif from '../components/Motif.astro';
+import { allItems } from '../lib/content';
+import { site, affiliations, listedProfiles } from '../data/site';
+import { directions } from '../data/directions';
+import portrait from '../../images/avatar.png';
+import tracts from '../../images/high-res-tracts.png';
+import { link } from '../lib/paths';
+
+const items = await allItems();
+const publications = items.filter((item) => item.kind === 'publication');
+// SELECTED PUBLICATIONS: a few publications are shown, drawn at random with
+// the weights of `selectionWeight` (recent work and work led by the author
+// come up more often). Every publication with a real chance is in the page;
+// the script below draws from them. Without scripts the heaviest are shown.
+const SHOWN = 5;
+const candidates = publications.filter((item) => item.weight >= 0.004);
+const heaviest = new Set([...candidates].sort((a, b) => b.weight - a.weight).slice(0, SHOWN));
+---
+
+<Base>
+  <div class="home">
+    <div class="who">
+      <Image class="portrait" src={portrait} alt={`Portrait of ${site.name}`} width={392} height={392} loading="eager" />
+      <p class="name">{site.name}</p>
+      <p class="caption">{site.caption}</p>
+      <p>{site.role}</p>
+      {
+        affiliations.map((affiliation) => (
+          <p>
+            <a href={affiliation.link}>{affiliation.group}</a>
+            <span class="place">{affiliation.place}</span>
+          </p>
+        ))
+      }
+      <div class="profile-links">
+        {listedProfiles.slice(0, 4).map((profile) => <a href={profile.href} rel="me noopener">{profile.name}</a>)}
+        <a href={link('/online/')}>More</a>
+      </div>
+    </div>
+
+    <figure class="brain">
+      <Image
+        src={tracts}
+        alt="White-matter pathways of a human brain, coloured by direction, over the folded cortical surface"
+        width={640}
+        loading="eager"
+      />
+    </figure>
+
+    <div class="say">
+      <h1>A future where computational neuroscience transforms our understanding of the human brain.</h1>
+      <p>
+        As open science initiatives and the availability of neuroimaging datasets continue to expand, there are
+        boundless opportunities to build powerful tools that unlock the secrets of the brain.
+      </p>
+      <p>
+        Models that bridge brain connectivity with individual differences can shed light on the factors that
+        influence behavioral traits and psychopathologies, and open new avenues for tackling neurological and
+        psychiatric challenges, with the overarching goal of enhancing mental well-being.
+      </p>
+      <div class="routes">
+        <a href={link('/research/')}>Publications, talks and posters</a>
+        <a href={link('/resources/')}>Software, data and tutorials</a>
+        <a href={link('/about/')}>About and CV</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>Directions</h2>
+    </div>
+    <div class="directions">
+      {
+        directions.map((direction) => (
+          <article class="direction">
+            <Motif kind={direction.motif} />
+            <div>
+              <h3>{direction.title}</h3>
+              <p>{direction.text}</p>
+              <a class="more" href={link(`/research/?kind=all&tag=${direction.tag}`)}>
+                {direction.more}
+              </a>
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="section" data-selection data-shown={SHOWN}>
+    <div class="section-head">
+      <h2>Selected publications</h2>
+      <span class="section-links">
+        <button class="text-button" type="button" data-draw hidden>Show another selection</button>
+        <a href={link('/research/')}>All {publications.length} publications</a>
+      </span>
+    </div>
+    <ul class="items">
+      {candidates.map((item) => <ItemRow item={item} weight hidden={!heaviest.has(item)} />)}
+    </ul>
+  </section>
+</Base>
+
+<script>
+  // SELECTED PUBLICATIONS: draw a new set on each visit, and on request. Each
+  // candidate gets the key u^(1/weight) with u random between 0 and 1, and
+  // those with the largest keys are shown: a weighted draw without repeats.
+  function draw(root: HTMLElement) {
+    const rows = [...root.querySelectorAll<HTMLElement>('[data-weight]')];
+    const shown = Number(root.dataset.shown) || 5;
+    const keyed = rows
+      .map((row) => ({ row, key: Math.random() ** (1 / Math.max(1e-6, Number(row.dataset.weight))) }))
+      .sort((a, b) => b.key - a.key);
+    const chosen = new Set(keyed.slice(0, shown).map((entry) => entry.row));
+    for (const row of rows) row.hidden = !chosen.has(row);
+  }
+  function setUp() {
+    const root = document.querySelector<HTMLElement>('[data-selection]');
+    if (!root || root.dataset.ready) return;
+    root.dataset.ready = 'true';
+    draw(root);
+    const button = root.querySelector<HTMLButtonElement>('[data-draw]');
+    if (button) {
+      button.hidden = false;
+      button.addEventListener('click', () => draw(root));
+    }
+  }
+  document.addEventListener('astro:page-load', setUp);
+</script>

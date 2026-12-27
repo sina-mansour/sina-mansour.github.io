@@ -1,0 +1,182 @@
+---
+import { ClientRouter } from 'astro:transitions';
+import '../styles/global.css';
+import { site, menu, listedProfiles } from '../data/site';
+import { bare, link } from '../lib/paths';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  type?: 'website' | 'article';
+}
+
+const { title, description = site.description, image = site.shareImage, type = 'website' } = Astro.props;
+const pageTitle = title ? `${title} · ${site.name}` : `${site.name} · computational neuroscience`;
+// The address as visitors see it: entries have no ending, tabs end with a slash.
+let pathname = bare(Astro.url.pathname).replace(/\.html$/, '');
+if (!pathname.endsWith('/') && !/^\/(publication|talks|teaching)\/./.test(pathname) && pathname !== '/404') {
+  pathname += '/';
+}
+const address = new URL(pathname, Astro.site).href;
+const imageAddress = new URL(image, Astro.site).href;
+// Design choices that can be switched while developing: the attribute of <html>
+// each sets, and its values, the first being the one used when nothing is chosen.
+const options = [
+  { name: 'palette', label: 'palette', values: ['plasma', 'viridis', 'cividis', 'magma', 'bone'] },
+  { name: 'netNodes', label: 'nodes', values: ['position', 'networks'] },
+  { name: 'netActivity', label: 'activity', values: ['bmy', 'fire'] },
+];
+---
+
+<!doctype html>
+<html lang="en" data-page={pathname === '/' ? 'home' : 'inner'}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={address} />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:type" content={type} />
+    <meta property="og:title" content={title || site.name} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={address} />
+    <meta property="og:image" content={imageAddress} />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content={title || site.name} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={imageAddress} />
+    <link rel="icon" type="image/png" sizes="32x32" href={link('/images/favicon-32x32.png')} />
+    <link rel="icon" type="image/png" sizes="16x16" href={link('/images/favicon-16x16.png')} />
+    <link rel="apple-touch-icon" sizes="180x180" href={link('/images/apple-touch-icon.png')} />
+    <link rel="alternate" type="application/rss+xml" title={site.name} href={link('/feed.xml')} />
+    <link rel="sitemap" href={link('/sitemap-index.xml')} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:ital,wght@0,400;0,700;1,400&family=Ubuntu:ital,wght@0,300;0,400;0,500;1,300&family=Ubuntu+Mono&display=swap"
+    />
+    <script is:inline>
+      // The design choices made while developing, applied before the first paint.
+      try {
+        for (const name of ['palette', 'netNodes', 'netActivity']) {
+          const value = localStorage.getItem(name);
+          if (value) document.documentElement.dataset[name] = value;
+        }
+      } catch {}
+    </script>
+    <ClientRouter />
+  </head>
+  <body>
+    <canvas id="net" aria-hidden="true" transition:persist="net"></canvas>
+
+    <header class="bar" transition:persist="bar">
+      <div class="bar-inner">
+        <a class="wordmark" href={link('/')}>{site.name}</a>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+        <nav aria-label="Main">
+          <ul class="menu" id="menu">
+            {menu.map((entry) => <li><a href={link(entry.href)} data-tab={entry.href}>{entry.label}</a></li>)}
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main data-pagefind-body>
+      <slot />
+    </main>
+
+    <footer class="foot">
+      <div class="foot-inner">
+        <span>© {new Date().getFullYear()} {site.name}</span>
+        <span class="foot-links">
+          {listedProfiles.slice(0, 4).map((profile) => <a href={profile.href} rel="me noopener">{profile.name}</a>)}
+          <a href={link('/feed.xml')}>RSS</a>
+        </span>
+      </div>
+    </footer>
+
+    {
+      import.meta.env.DEV && (
+        <div class="options" transition:persist="options" data-no-net>
+          {options.map((option) => (
+            <div>
+              <span>{option.label}</span>
+              {option.values.map((value, index) => (
+                <button type="button" data-option={option.name} data-value={value} data-first={index === 0 ? '' : undefined}>
+                  {value}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
+      )
+    }
+
+    <script>
+      import { startNetwork } from '../scripts/brainnet.js';
+      import { bare } from '../lib/paths';
+
+      // BACKGROUND: started once; the canvas is carried from page to page.
+      startNetwork(document.getElementById('net'));
+
+      // MENU: mark the tab that holds the current page, and close the menu after a move.
+      const tabFor = (path: string) => {
+        if (path.startsWith('/publication') || path.startsWith('/talks')) return '/research/';
+        if (path.startsWith('/teaching') || path.startsWith('/cv')) return '/about/';
+        return path === '/' ? '/' : `/${path.split('/')[1]}/`;
+      };
+      const markMenu = () => {
+        const current = tabFor(bare(location.pathname));
+        document.querySelectorAll<HTMLAnchorElement>('.menu a').forEach((link) => {
+          if (link.dataset.tab === current) link.setAttribute('aria-current', 'page');
+          else link.removeAttribute('aria-current');
+        });
+        document.getElementById('menu')?.removeAttribute('data-open');
+        document.querySelector('.menu-toggle')?.setAttribute('aria-expanded', 'false');
+      };
+      document.addEventListener('astro:page-load', markMenu);
+      document.querySelector('.menu-toggle')?.addEventListener('click', (event) => {
+        const list = document.getElementById('menu');
+        const open = list?.toggleAttribute('data-open');
+        (event.currentTarget as HTMLElement).setAttribute('aria-expanded', String(Boolean(open)));
+      });
+
+      // DESIGN OPTIONS: buttons for the palette and the network's colours,
+      // present while developing only. A choice is kept for later visits.
+      const choices = [...document.querySelectorAll<HTMLElement>('[data-option]')];
+      const names = [...new Set(choices.map((button) => button.dataset.option as string))];
+      const markChoices = () => {
+        for (const button of choices) {
+          const current = document.documentElement.dataset[button.dataset.option as string];
+          const chosen = current ? current === button.dataset.value : button.hasAttribute('data-first');
+          button.setAttribute('aria-pressed', String(chosen));
+        }
+      };
+      for (const button of choices) {
+        button.addEventListener('click', () => {
+          const name = button.dataset.option as string;
+          document.documentElement.dataset[name] = button.dataset.value;
+          try {
+            localStorage.setItem(name, button.dataset.value as string);
+          } catch {}
+          markChoices();
+          document.dispatchEvent(new CustomEvent('palette-change'));
+        });
+      }
+      markChoices();
+      // The page kind and the design choices are attributes of <html>, which a page change replaces.
+      document.addEventListener('astro:after-swap', () => {
+        document.documentElement.dataset.page = bare(location.pathname) === '/' ? 'home' : 'inner';
+        try {
+          for (const name of names) {
+            const value = localStorage.getItem(name);
+            if (value) document.documentElement.dataset[name] = value;
+          }
+        } catch {}
+      });
+    </script>
+  </body>
+</html>

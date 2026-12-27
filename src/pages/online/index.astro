@@ -1,0 +1,90 @@
+---
+import Base from '../../layouts/Base.astro';
+import { listedProfiles, site } from '../../data/site';
+
+const x = listedProfiles.find((profile) => profile.name === 'X');
+const linkedin = listedProfiles.find((profile) => profile.name === 'LinkedIn');
+---
+
+<Base
+  title="Online"
+  description="Where to find Sina Mansour L. online, and how to get in touch: Google Scholar, ORCID, GitHub, X and email."
+>
+  <div class="page-head">
+    <h1>Online</h1>
+    <p>Profiles and accounts elsewhere, recent activity, and how to get in touch.</p>
+  </div>
+
+  <ul class="rows">
+    {
+      listedProfiles.map((profile) => (
+        <li>
+          <a class="label" href={profile.href} rel="me noopener">{profile.name}</a>
+          <p class="muted">{profile.handle}</p>
+        </li>
+      ))
+    }
+  </ul>
+
+  {
+    x && (
+      <section class="section" data-timeline>
+        <div class="section-head">
+          <h2>Recent posts on X</h2>
+          <a href={x.href}>{x.handle}</a>
+        </div>
+        <p class="note">
+          Posts are loaded from X only when asked for, because the embedded view brings X's own scripts and
+          cookies with it.
+        </p>
+        <button class="plain-button" type="button" data-load-timeline>Show recent posts</button>
+        <div class="embed" data-timeline-slot data-address={x.href} data-handle={x.handle} />
+      </section>
+    )
+  }
+
+  <section class="section">
+    <div class="section-head">
+      <h2>LinkedIn</h2>
+      {linkedin && <a href={linkedin.href}>Profile</a>}
+    </div>
+    <p class="note">Selected posts will be listed here.</p>
+  </section>
+
+  <section class="section" id="contact">
+    <div class="section-head">
+      <h2>Get in touch</h2>
+    </div>
+    <p class="contact">
+      Questions, ideas and invitations to collaborate are welcome. Write to
+      <span class="address">{site.contact}</span>, or send a message on any of the accounts above.
+    </p>
+  </section>
+</Base>
+
+<script>
+  // TIMELINE: X's embedded profile timeline, added to the page on request.
+  function setUp() {
+    const button = document.querySelector<HTMLButtonElement>('[data-load-timeline]');
+    const slot = document.querySelector<HTMLElement>('[data-timeline-slot]');
+    if (!button || !slot || button.dataset.ready) return;
+    button.dataset.ready = 'true';
+    button.addEventListener('click', () => {
+      const link = document.createElement('a');
+      link.className = 'twitter-timeline';
+      link.href = slot.dataset.address || '';
+      link.dataset.theme = 'dark';
+      link.dataset.tweetLimit = '5';
+      link.dataset.chrome = 'noheader nofooter noborders transparent';
+      link.dataset.dnt = 'true';
+      link.textContent = `Posts by ${slot.dataset.handle}`;
+      slot.append(link);
+      const script = document.createElement('script');
+      script.src = 'https://platform.twitter.com/widgets.js';
+      script.async = true;
+      slot.append(script);
+      button.hidden = true;
+    });
+  }
+  document.addEventListener('astro:page-load', setUp);
+</script>

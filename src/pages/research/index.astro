@@ -1,0 +1,338 @@
+---
+import Base from '../../layouts/Base.astro';
+import ItemRow from '../../components/ItemRow.astro';
+import { allItems, kindLabels, type Kind } from '../../lib/content';
+import { tags, tagGroups } from '../../data/tags';
+
+const items = await allItems();
+const years = [...new Set(items.map((item) => item.year))];
+const kinds = (Object.keys(kindLabels) as Kind[]).filter((kind) => items.some((item) => item.kinds.includes(kind)));
+const count = (test: (item: (typeof items)[number]) => boolean) => items.filter(test).length;
+const usedTags = tags.filter((tag) => items.some((item) => item.tags.includes(tag)));
+// The list opens on publications; the script below applies any other choice.
+const first: Kind = 'publication';
+const shownFirst = count((item) => item.kinds.includes(first));
+---
+
+<Base
+  title="Research"
+  description="Publications, talks, posters and workshops by Sina Mansour L., searchable and grouped by topic and method."
+>
+  <div class="page-head">
+    <h1>Research</h1>
+    <p>Publications, talks, posters and workshops. Search, or narrow the list by kind and by tag.</p>
+  </div>
+
+  <div data-research data-pagefind-ignore>
+    <div class="research-top">
+      <div class="search-row">
+        <label class="search">
+          <span class="visually-hidden">Search publications, talks, posters and workshops</span>
+          <input type="search" placeholder="Search titles, venues and abstracts" autocomplete="off" data-search />
+          <span class="search-count" data-count aria-live="polite">{shownFirst} of {items.length}</span>
+        </label>
+        <button class="order" type="button" data-order-toggle aria-label="Change the order of the list">
+          <span data-order-label>Newest first</span>
+        </button>
+      </div>
+      <div class="chosen" data-chosen aria-label="Filters in use">
+        <button class="chip" type="button" aria-label={`Remove the filter ${kindLabels[first].many}`}>
+          <span>{kindLabels[first].many}</span>
+          <span class="x" aria-hidden="true">×</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="research">
+      <div>
+        <div data-results>
+          {
+            years.map((year) => {
+              const ofYear = items.filter((item) => item.year === year);
+              return (
+                <section data-year-group hidden={!ofYear.some((item) => item.kinds.includes(first))}>
+                  <h2 class="year">{year}</h2>
+                  <ul class="items">
+                    {ofYear.map((item) => (
+                      <ItemRow item={item} filterable hidden={!item.kinds.includes(first)} />
+                    ))}
+                  </ul>
+                </section>
+              );
+            })
+          }
+        </div>
+        <p class="none" data-none hidden>Nothing matches. Try fewer words or remove a filter.</p>
+      </div>
+
+      <aside class="filters" aria-label="Filters">
+        <h2>Kind</h2>
+        <ul>
+          <li>
+            <button class="filter" type="button" data-kind-filter="all" aria-pressed="false">
+              <span>Everything</span>
+              <span class="n">{items.length}</span>
+            </button>
+          </li>
+          {
+            kinds.map((kind) => (
+              <li>
+                <button class="filter" type="button" data-kind-filter={kind} aria-pressed={String(kind === first)}>
+                  <span>{kindLabels[kind].many}</span>
+                  <span class="n">{count((item) => item.kinds.includes(kind))}</span>
+                </button>
+              </li>
+            ))
+          }
+        </ul>
+        {
+          tagGroups.map((group) => (
+            <>
+              <h2>{group}</h2>
+              <ul>
+                {usedTags
+                  .filter((tag) => tag.group === group)
+                  .map((tag) => (
+                    <li>
+                      <button class="filter" type="button" data-tag-filter={tag.id} aria-pressed="false">
+                        <span>{tag.label}</span>
+                        <span class="n">{count((item) => item.tags.includes(tag))}</span>
+                      </button>
+                    </li>
+                  ))}
+              </ul>
+            </>
+          ))
+        }
+      </aside>
+    </div>
+  </div>
+  <noscript>
+    <style>
+      [data-item][hidden],
+      [data-year-group][hidden] {
+        display: revert !important;
+      }
+    </style>
+  </noscript>
+</Base>
+
+<script>
+  // RESEARCH FILTER: search words, one kind and any number of tags narrow the
+  // list, and the list can be turned oldest first. The choice is kept in the
+  // address so a view can be shared. Without a choice the list shows
+  // publications; `kind=all` shows everything.
+  import { bare, link } from '../../lib/paths';
+
+  const FIRST_KIND = 'publication';
+
+  // The full-text index exists only in a built site; without it the search
+  // covers titles, venues, summaries and tags.
+  let fullText: any;
+  let fullTextTried = false;
+  async function loadFullText() {
+    if (fullTextTried) return fullText;
+    fullTextTried = true;
+    try {
+      const address = link('/pagefind/pagefind.js');
+      fullText = await import(/* @vite-ignore */ address);
+      await fullText.init();
+    } catch {
+      fullText = undefined;
+    }
+    return fullText;
+  }
+
+  function setUp() {
+    const root = document.querySelector<HTMLElement>('[data-research]');
+    if (!root || root.dataset.ready) return;
+    root.dataset.ready = 'true';
+
+    const rows = [...root.querySelectorAll<HTMLElement>('[data-item]')];
+    const groups = [...root.querySelectorAll<HTMLElement>('[data-year-group]')];
+    const results = root.querySelector<HTMLElement>('[data-results]')!;
+    const input = root.querySelector<HTMLInputElement>('[data-search]')!;
+    const counter = root.querySelector<HTMLElement>('[data-count]')!;
+    const none = root.querySelector<HTMLElement>('[data-none]')!;
+    const chosen = root.querySelector<HTMLElement>('[data-chosen]')!;
+    const orderLabel = root.querySelector<HTMLElement>('[data-order-label]')!;
+    const kindButtons = [...root.querySelectorAll<HTMLElement>('[data-kind-filter]')];
+    const tagButtons = [...root.querySelectorAll<HTMLElement>('[data-tag-filter]')];
+    const labelOf = (button: HTMLElement | undefined) => button?.querySelector('span')?.textContent || '';
+
+    const params = new URLSearchParams(location.search);
+    const state = {
+      query: params.get('q') || '',
+      kind: params.get('kind') || FIRST_KIND,
+      tags: new Set((params.get('tag') || '').split(',').filter(Boolean)),
+      oldestFirst: params.get('order') === 'oldest',
+    };
+    let hits: Set<string> | undefined;
+    let turn = 0;
+    input.value = state.query;
+
+    const kindsOf = (row: HTMLElement) => (row.dataset.kind || '').split(' ');
+    const tagsOf = (row: HTMLElement) => (row.dataset.tags || '').split(' ');
+    const matches = (row: HTMLElement, kind = state.kind) => {
+      if (kind !== 'all' && !kindsOf(row).includes(kind)) return false;
+      const own = tagsOf(row);
+      if ([...state.tags].some((tag) => !own.includes(tag))) return false;
+      const words = state.query.toLowerCase().split(/\s+/).filter(Boolean);
+      if (!words.length) return true;
+      const text = row.dataset.text || '';
+      return words.every((word) => text.includes(word)) || Boolean(hits?.has(row.dataset.item || ''));
+    };
+
+    // The filters in use, each with a way to remove it, kept in view above the list.
+    const chip = (text: string, remove: () => void) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'chip';
+      button.setAttribute('aria-label', `Remove the filter ${text}`);
+      const name = document.createElement('span');
+      name.textContent = text;
+      const cross = document.createElement('span');
+      cross.className = 'x';
+      cross.setAttribute('aria-hidden', 'true');
+      cross.textContent = '×';
+      button.append(name, cross);
+      button.addEventListener('click', () => {
+        remove();
+        show();
+      });
+      return button;
+    };
+    const showChosen = () => {
+      chosen.replaceChildren();
+      if (state.kind !== 'all') {
+        const button = kindButtons.find((candidate) => candidate.dataset.kindFilter === state.kind);
+        chosen.append(chip(labelOf(button), () => (state.kind = 'all')));
+      }
+      for (const tag of state.tags) {
+        const button = tagButtons.find((candidate) => candidate.dataset.tagFilter === tag);
+        chosen.append(chip(labelOf(button) || tag, () => state.tags.delete(tag)));
+      }
+      if (state.query) {
+        chosen.append(
+          chip(`“${state.query}”`, () => {
+            state.query = '';
+            input.value = '';
+            hits = undefined;
+          }),
+        );
+      }
+      if (chosen.children.length > 1) {
+        const all = document.createElement('button');
+        all.type = 'button';
+        all.className = 'clear';
+        all.textContent = 'Remove all';
+        all.addEventListener('click', () => {
+          state.query = '';
+          state.kind = 'all';
+          state.tags.clear();
+          input.value = '';
+          hits = undefined;
+          show();
+        });
+        chosen.append(all);
+      }
+    };
+
+    const show = () => {
+      let shown = 0;
+      for (const row of rows) {
+        const visible = matches(row);
+        row.hidden = !visible;
+        if (visible) shown++;
+      }
+      for (const group of groups) {
+        group.hidden = !group.querySelector('[data-item]:not([hidden])');
+      }
+      none.hidden = shown > 0;
+      counter.textContent = shown === rows.length ? `${rows.length} items` : `${shown} of ${rows.length}`;
+      for (const button of kindButtons) {
+        const kind = button.dataset.kindFilter!;
+        const number = rows.filter((row) => matches(row, kind)).length;
+        button.querySelector('.n')!.textContent = String(number);
+        button.setAttribute('aria-pressed', String(state.kind === kind));
+        button.toggleAttribute('data-empty', number === 0);
+      }
+      for (const button of tagButtons) {
+        const tag = button.dataset.tagFilter!;
+        const number = rows.filter((row) => tagsOf(row).includes(tag) && matches(row)).length;
+        button.querySelector('.n')!.textContent = String(number);
+        button.setAttribute('aria-pressed', String(state.tags.has(tag)));
+        button.toggleAttribute('data-empty', number === 0 && !state.tags.has(tag));
+      }
+      results.toggleAttribute('data-oldest-first', state.oldestFirst);
+      orderLabel.textContent = state.oldestFirst ? 'Oldest first' : 'Newest first';
+      orderLabel.parentElement!.toggleAttribute('data-oldest-first', state.oldestFirst);
+      showChosen();
+
+      const next = new URLSearchParams();
+      if (state.query) next.set('q', state.query);
+      if (state.kind !== FIRST_KIND) next.set('kind', state.kind);
+      if (state.tags.size) next.set('tag', [...state.tags].join(','));
+      if (state.oldestFirst) next.set('order', 'oldest');
+      const search = next.toString().replace(/%2C/g, ',');
+      history.replaceState(history.state, '', `${location.pathname}${search ? `?${search}` : ''}`);
+    };
+
+    const search = async () => {
+      const mine = ++turn;
+      hits = undefined;
+      show();
+      if (state.query.trim().length < 3) return;
+      const index = await loadFullText();
+      if (!index || mine !== turn) return;
+      const found = await index.search(state.query);
+      const pages = await Promise.all(found.results.slice(0, 120).map((result: any) => result.data()));
+      if (mine !== turn) return;
+      hits = new Set(pages.map((page: any) => bare(String(page.url)).replace(/\.html$/, '')));
+      show();
+    };
+
+    input.addEventListener('input', () => {
+      state.query = input.value.trim();
+      search();
+    });
+    for (const button of kindButtons) {
+      button.addEventListener('click', () => {
+        const kind = button.dataset.kindFilter!;
+        state.kind = state.kind === kind ? 'all' : kind;
+        show();
+      });
+    }
+    for (const button of tagButtons) {
+      button.addEventListener('click', () => {
+        const tag = button.dataset.tagFilter!;
+        if (state.tags.has(tag)) state.tags.delete(tag);
+        else state.tags.add(tag);
+        show();
+      });
+    }
+    root.querySelector('[data-order-toggle]')!.addEventListener('click', () => {
+      state.oldestFirst = !state.oldestFirst;
+      show();
+    });
+    // A tag under an item narrows the list in place.
+    root.addEventListener('click', (event) => {
+      const tagLink = (event.target as Element).closest<HTMLElement>('[data-tag-link]');
+      if (!tagLink) return;
+      event.preventDefault();
+      state.tags.add(tagLink.dataset.tagLink!);
+      show();
+    });
+
+    // The filters on the right stay below the top area, whatever its height.
+    const top = root.querySelector<HTMLElement>('.research-top')!;
+    const measure = () => root.style.setProperty('--top-height', `${Math.round(top.getBoundingClientRect().height)}px`);
+    new ResizeObserver(measure).observe(top);
+    measure();
+
+    if (state.query) search();
+    else show();
+  }
+
+  document.addEventListener('astro:page-load', setUp);
+</script>

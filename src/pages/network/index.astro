@@ -1,0 +1,35 @@
+---
+import Base from '../../layouts/Base.astro';
+import { listedProfiles } from '../../data/site';
+
+const scholar = listedProfiles.find((profile) => profile.name === 'Google Scholar');
+const orcid = listedProfiles.find((profile) => profile.name === 'ORCID');
+// The kinds of connection the map will show, from the closest outwards.
+const circles = ['Close collaborators', 'Co-authors', 'Research community', 'Thinkers across disciplines', 'Giants of the past'];
+---
+
+<Base
+  title="Network"
+  description="An acknowledgement of the people whose passion, work, company and brilliance have shaped the research of Sina Mansour L."
+>
+  <div class="page-head">
+    <h1>On the shoulders of giants</h1>
+    <p>
+      My research and scientific interests are influenced by many brilliant minds to whom I am forever indebted.
+      This page serves as an acknowledgement of the people whose passion, work, company, and brilliance have
+      shaped my research in one way or the other. Showing a small, but influential subset of the world I live in
+      and am influenced by.
+    </p>
+  </div>
+
+  <ul class="circles" aria-label="Kinds of connection">
+    {circles.map((circle) => <li>{circle}</li>)}
+  </ul>
+
+  <p class="note">The map itself is being drawn and will appear here.</p>
+
+  <p class="disclaimer section">
+    This network is not complete and likely misses many worthy mentions. Fuller lists of co-authors are
+    on <a href={scholar?.href}>Google Scholar</a> and <a href={orcid?.href}>ORCID</a>.
+  </p>
+</Base>

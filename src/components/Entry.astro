@@ -1,0 +1,43 @@
+---
+// ENTRY: the page of one publication, talk or teaching item.
+import { render } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import { fullDate, plain, summary } from '../lib/content';
+import type { Tag } from '../data/tags';
+import { link } from '../lib/paths';
+
+interface Props {
+  entry: any;
+  kind: string;
+  tags?: Tag[];
+  back: { href: string; label: string };
+}
+const { entry, kind, tags = [], back } = Astro.props;
+const { Content } = await render(entry);
+const title = plain(entry.data.title);
+const description = summary(entry.data.excerpt || entry.body, 190) || `${kind} · ${plain(entry.data.venue)}`;
+---
+
+<Base title={title} description={description} type="article">
+  <article class="entry">
+    <p class="entry-kind">{kind} · {fullDate(entry.data.date)}</p>
+    <h1>{title}</h1>
+    <p class="entry-meta">
+      {plain(entry.data.venue)}{entry.data.location ? ` · ${entry.data.location}` : ''}
+    </p>
+    {
+      tags.length > 0 && (
+        <div class="item-tags">
+          {tags.map((tag) => (
+            <a href={link(`/research/?kind=all&tag=${tag.id}`)}>{tag.label}</a>
+          ))}
+        </div>
+      )
+    }
+    <div class="entry-body">
+      <Content />
+    </div>
+    {entry.data.citation && <p class="cite" set:html={entry.data.citation} />}
+    <a class="back" href={link(back.href)}>← {back.label}</a>
+  </article>
+</Base>

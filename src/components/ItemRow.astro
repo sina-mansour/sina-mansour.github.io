@@ -1,0 +1,51 @@
+---
+// ITEM ROW: one publication, talk, poster or workshop in a list.
+import { kindLabels, monthYear, type Item } from '../lib/content';
+import { link } from '../lib/paths';
+
+interface Props {
+  item: Item;
+  filterable?: boolean;
+  hidden?: boolean;
+  weight?: boolean;
+}
+const { item, filterable = false, hidden = false, weight = false } = Astro.props;
+const searchText = [item.title, item.venue, item.excerpt, item.location, item.year, kindLabels[item.kind].one]
+  .concat(item.tags.map((tag) => tag.label))
+  .filter(Boolean)
+  .join(' ')
+  .toLowerCase();
+const data = filterable
+  ? {
+      'data-item': item.href,
+      'data-kind': item.kinds.join(' '),
+      'data-tags': item.tags.map((tag) => tag.id).join(' '),
+      'data-year': item.year,
+      'data-text': searchText,
+    }
+  : {};
+---
+
+<li class="item" {...data} hidden={hidden} data-weight={weight ? item.weight.toFixed(4) : undefined}>
+  <div class="item-when">
+    <span>{monthYear(item.date)}</span>
+    <span class="item-kind" data-kind={item.kind}>{kindLabels[item.kind].one}</span>
+  </div>
+  <div>
+    <a class="item-title" href={link(item.href)}>{item.title}</a>
+    <p class="item-meta">
+      {item.venue}{item.location ? ` · ${item.location}` : ''}
+    </p>
+    {
+      item.tags.length > 0 && (
+        <div class="item-tags">
+          {item.tags.map((tag) => (
+            <a href={link(`/research/?kind=all&tag=${tag.id}`)} data-tag-link={tag.id}>
+              {tag.label}
+            </a>
+          ))}
+        </div>
+      )
+    }
+  </div>
+</li>
