@@ -1,5 +1,5 @@
 ---
-title: "Tutor for &quot;Programming for Neuroimaging Data Analysis (PNDA) workshop series&quot;"
+title: "Programming for Neuroimaging Data Analysis (PNDA) workshop series"
 collection: teaching
 type: "Workshop"
 permalink: /teaching/2019-teaching-2a

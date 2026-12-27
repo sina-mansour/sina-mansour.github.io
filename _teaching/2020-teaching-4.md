@@ -1,5 +1,5 @@
 ---
-title: "Tutor for &quot;IEEE Unlock Xtreme 14.0&quot;"
+title: "IEEE Unlock Xtreme 14.0: Python programming workshops"
 collection: teaching
 type: "Workshop"
 permalink: /teaching/2020-teaching-4

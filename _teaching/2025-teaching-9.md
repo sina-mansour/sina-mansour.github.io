@@ -1,9 +1,9 @@
 ---
-title: "Tutor for TrainTrack Sessions in &quot;OHBM Brainhack 2025&quot;"
+title: "NeuroImaging Data Visualization with Python"
 collection: teaching
 type: "Workshop"
 permalink: /teaching/2025-teaching-9
-venue: "OHBM Brainhack 2025"
+venue: "OHBM Brainhack 2025, TrainTrack"
 date: 2025-06-22
 location: "Brisbane, Australia"
 ---

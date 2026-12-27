@@ -7,9 +7,9 @@ date: 2025-10-31
 venue: "Aperture Neuro"
 paperurl: 'https://doi.org/10.52294/001c.145051'
 citation: 'Yang, Yu-Fang, et al. "Proceedings of the OHBM Hackathon 2023." <i>Aperture Neuro</i> 5 (2025).'
+author_position: middle
+author_count: 46
 ---
-
-[Article available from here.](https://doi.org/10.52294/001c.145051)
 
 ## Abstract:
 
