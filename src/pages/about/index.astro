@@ -144,32 +144,71 @@ const sections = [
 </Base>
 
 <script>
-  // ABOUT: the list on the left opens one section on the right; the browser
-  // closes the others (the sections share a name).
+  // ABOUT: the list on the left opens one section on the right, and the
+  // others close. Opening and closing are animated: a section's body grows
+  // from nothing or shrinks to it. Without scripts the browser does the same
+  // at once (the sections share a name).
   function setUp() {
     const root = document.querySelector<HTMLElement>('[data-about]');
     if (!root || root.dataset.ready) return;
     root.dataset.ready = 'true';
     const folds = [...root.querySelectorAll<HTMLDetailsElement>('details.fold')];
     const links = [...root.querySelectorAll<HTMLAnchorElement>('.about-nav ul a')];
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // With the shared name the browser would close the others at once.
+    for (const fold of folds) fold.removeAttribute('name');
 
     const mark = () => {
-      const open = folds.find((fold) => fold.open);
+      const open = folds.find((fold) => fold.open && !fold.hasAttribute('data-closing'));
       for (const link of links) {
         if (open && link.hash === `#${open.id}`) link.setAttribute('aria-current', 'true');
         else link.removeAttribute('aria-current');
       }
     };
-    const openFold = (id: string) => {
+    // Grow or shrink a section's body; long sections take a little longer.
+    const slide = (fold: HTMLDetailsElement, open: boolean) => {
+      const body = fold.querySelector<HTMLElement>('.fold-body');
+      if (!body || still.matches) {
+        fold.open = open;
+        return Promise.resolve();
+      }
+      if (open) fold.open = true;
+      else fold.setAttribute('data-closing', '');
+      const height = body.offsetHeight;
+      const frames = [
+        { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px' },
+        { height: `${height}px`, opacity: 1 },
+      ];
+      body.style.overflow = 'hidden';
+      const run = body.animate(open ? frames : [...frames].reverse(), {
+        duration: Math.min(520, 240 + height * 0.18),
+        easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)',
+      });
+      return run.finished.then(() => {
+        body.style.overflow = '';
+        if (!open) {
+          fold.open = false;
+          fold.removeAttribute('data-closing');
+        }
+      });
+    };
+    const openFold = (id: string, animated = true) => {
       const fold = folds.find((candidate) => candidate.id === id);
       if (!fold) return;
-      // Older browsers do not close the others by themselves.
-      for (const other of folds) other.open = other === fold;
+      if (!animated) {
+        for (const other of folds) other.open = other === fold;
+        mark();
+        return;
+      }
+      const moves = folds
+        .filter((other) => other !== fold && other.open && !other.hasAttribute('data-closing'))
+        .map((other) => slide(other, false));
+      if (!fold.open) moves.push(slide(fold, true));
       mark();
-    };
-    // Closing a long section above can leave the opened one out of view.
-    const keepInView = (fold: HTMLDetailsElement) => {
-      if (fold.open && fold.getBoundingClientRect().top < 60) fold.scrollIntoView();
+      // Closing a long section above can leave the opened one out of view.
+      Promise.all(moves).then(() => {
+        if (fold.getBoundingClientRect().top < 60) fold.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
+      });
     };
 
     for (const link of links) {
@@ -180,12 +219,14 @@ const sections = [
       });
     }
     for (const fold of folds) {
-      fold.addEventListener('toggle', () => {
-        mark();
-        keepInView(fold);
+      fold.querySelector('summary')?.addEventListener('click', (event) => {
+        event.preventDefault();
+        if (fold.hasAttribute('data-closing')) return;
+        if (fold.open) slide(fold, false).then(mark);
+        else openFold(fold.id);
       });
     }
-    if (location.hash) openFold(location.hash.slice(1));
+    if (location.hash) openFold(location.hash.slice(1), false);
     mark();
   }
   document.addEventListener('astro:page-load', setUp);

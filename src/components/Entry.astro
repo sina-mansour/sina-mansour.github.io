@@ -2,6 +2,8 @@
 // ENTRY: the page of one publication, talk or teaching item.
 import { render } from 'astro:content';
 import Base from '../layouts/Base.astro';
+import Icon from './Icon.astro';
+import { authorsOf } from '../data/authors';
 import { fullDate, plain, summary } from '../lib/content';
 import type { Tag } from '../data/tags';
 import { link } from '../lib/paths';
@@ -15,6 +17,22 @@ interface Props {
 const { entry, kind, tags = [], back } = Astro.props;
 const { Content } = await render(entry);
 const title = plain(entry.data.title);
+// The work itself (a DOI or the publisher's page), linked in front of the venue.
+const work: string | undefined = entry.data.paperurl;
+const workLabel = kind === 'Publication' ? 'Read the paper' : 'Open the link';
+const authors = entry.data.permalink ? authorsOf(entry.data.permalink) : undefined;
+// The folded list as pieces: runs of names, and the gaps between them.
+const pieces: ({ index: number } | { hidden: number })[] = [];
+if (authors) {
+  let last = -1;
+  for (const index of authors.shown) {
+    if (index > last + 1) pieces.push({ hidden: index - last - 1 });
+    pieces.push({ index });
+    last = index;
+  }
+  if (last < authors.names.length - 1) pieces.push({ hidden: authors.names.length - 1 - last });
+}
+const folded = authors ? authors.shown.length < authors.names.length : false;
 const description = summary(entry.data.excerpt || entry.body, 190) || `${kind} · ${plain(entry.data.venue)}`;
 ---
 
@@ -22,14 +40,56 @@ const description = summary(entry.data.excerpt || entry.body, 190) || `${kind} �
   <article class="entry">
     <p class="entry-kind">{kind} · {fullDate(entry.data.date)}</p>
     <h1>{title}</h1>
+    {
+      authors && (
+        <p class="authors" data-authors>
+          <span class="authors-some">
+            {pieces.map((piece, at) => (
+              <>
+                {'index' in piece ? (
+                  <span class={piece.index === authors.self ? 'self' : undefined}>{authors.names[piece.index]}</span>
+                ) : (
+                  <button type="button" data-all-authors title={`Show all ${authors.names.length} authors`}>
+                    …{' '}<span class="count">({piece.hidden} more)</span></button>
+                )}
+                {at < pieces.length - 1 && ', '}
+              </>
+            ))}
+          </span>
+          {folded && (
+            <span class="authors-all" hidden>
+              {authors.names.map((name, index) => (
+                <>
+                  <span class={index === authors.self ? 'self' : undefined}>{name}</span>
+                  {index < authors.names.length - 1 && ', '}
+                </>
+              ))}{' '}
+              <button type="button" data-some-authors>Show fewer</button>
+            </span>
+          )}
+        </p>
+      )
+    }
     <p class="entry-meta">
-      {plain(entry.data.venue)}{entry.data.location ? ` · ${entry.data.location}` : ''}
+      {
+        work && (
+          <a class="work-link" href={work} rel="noopener" title={work.replace(/^https?:\/\//, '')}>
+            <Icon name="link" />
+            {workLabel}
+          </a>
+        )
+      }
+      <span>
+        {plain(entry.data.venue)}{entry.data.location ? ` · ${entry.data.location}` : ''}
+      </span>
     </p>
     {
       tags.length > 0 && (
         <div class="item-tags">
           {tags.map((tag) => (
-            <a href={link(`/research/?kind=all&tag=${tag.id}`)}>{tag.label}</a>
+            <a href={link(`/research/?kind=all&tag=${tag.id}`)} title={tag.about}>
+              {tag.label}
+            </a>
           ))}
         </div>
       )
@@ -41,3 +101,23 @@ const description = summary(entry.data.excerpt || entry.body, 190) || `${kind} �
     <a class="back" href={link(back.href)}>← {back.label}</a>
   </article>
 </Base>
+
+<script>
+  // AUTHORS: the dots open the whole list; "Show fewer" folds it again.
+  function setUp() {
+    for (const line of document.querySelectorAll<HTMLElement>('[data-authors]')) {
+      if (line.dataset.ready) continue;
+      line.dataset.ready = 'true';
+      const some = line.querySelector<HTMLElement>('.authors-some');
+      const all = line.querySelector<HTMLElement>('.authors-all');
+      if (!some || !all) continue;
+      const show = (whole: boolean) => {
+        some.hidden = whole;
+        all.hidden = !whole;
+      };
+      line.querySelectorAll('[data-all-authors]').forEach((button) => button.addEventListener('click', () => show(true)));
+      line.querySelector('[data-some-authors]')?.addEventListener('click', () => show(false));
+    }
+  }
+  document.addEventListener('astro:page-load', setUp);
+</script>

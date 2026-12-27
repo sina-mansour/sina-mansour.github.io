@@ -1,27 +1,30 @@
 // BACKGROUND NETWORK
 //
 // A brain network drawn behind every page. Each node is one parcel of the
-// Schaefer 2018 parcellation (200 parcels), placed at the parcel's centre in
-// MNI space, and the nodes are joined by straight links. The nodes and links
-// come from src/data/brain.json; this file only draws and animates them. The
-// whole is seen in perspective, with nodes out of the focal plane drawn soft,
-// and turns slowly.
+// Schaefer 2018 parcellation (1000 parcels, 7 networks), placed at the
+// parcel's centre, and two nodes are linked when their parcels touch on the
+// cortical surface. The nodes and links come from src/data/brain.json; this
+// file only draws and animates them. The whole is seen in perspective, with
+// nodes out of the focal plane drawn soft, and turns slowly.
 //
-// It responds to the visitor in two ways. Moving the pointer makes nearby
+// It responds to the visitor in three ways. Moving the pointer makes nearby
 // nodes fire: the activity travels a few links outwards, weaker at each
 // step, and a node that has just fired rests before it can fire again. Now
-// and then a node fires by itself. Pressing and holding draws every node
-// towards the pointer, slowly at first and further the longer the press
-// lasts; on release the nodes spring back to their places.
+// and then a node fires by itself. Pressing and holding attracts the nodes
+// to the pointer the way a mass attracts: strongly close by, weakly far off.
+// Nodes within reach fall in at once; those further away hardly move until
+// the press has lasted long enough for the reach to grow out to them. On
+// release the nodes spring back to their places. And dragging while pressed
+// turns the brain, to look at it from another side; the new view stays
+// after the release, and the slow turn goes on from there.
 //
-// Colours come from perceptually uniform colour maps of the colorcet
-// collection (Peter Kovesi's CET maps). Nodes are coloured either by their
-// position from the back to the front of the brain, through an isoluminant
-// map, or by the network they belong to. Links and activity take their
-// colours from a second map: links from its lower part, darker when further
-// away, and activity from its bright end.
+// Nodes are coloured by the network they belong to (the colours of Yeo's
+// seven networks). Links and activity take their colours from CET-I2, an
+// isoluminant map of the colorcet collection (Peter Kovesi's CET maps):
+// links far away at one end of the map, links close by towards the other.
 
 import brain from '../data/brain.json';
+import { sample } from './colourmap.js';
 
 const TAU = Math.PI * 2;
 
@@ -30,109 +33,43 @@ const SETTINGS = {
   focalLength: 560,
   focalDepth: 22,
   depthOfField: 105,
+  turn: [0.11, 0.42], // the slow turn: rate, and how far to each side, in radians
+  dragTurn: 0.007, // a drag while pressed: radians of turn for each pixel
+  dragTilt: 1.15, // how far a drag can tilt the view up or down, in radians
+  dragEase: 16, // how quickly the view follows the drag, per second
   spring: 24,
   damping: 4.4,
-  coupling: 15,
-  pullRise: [0.9, 0.35], // pull, in units of the spring, after t seconds of pressing: 0.9 t + 0.35 t^2
-  pullMost: 20,
+  coupling: 7,
+  // A press: nodes closer to the pointer than `reach` fall in to it; beyond,
+  // the pull fades with the square of the distance. The reach starts at
+  // pressReach pixels and grows e-fold every pressGrowth seconds.
+  pressReach: 56,
+  pressGrowth: 2.6,
+  pressReachMost: 0.6, // of the longer side of the window
+  pressCore: 0.75, // softening of the pull at the pointer, as a share of the reach: larger keeps the gathered nodes apart
+  pressDrag: 9, // extra damping near the pointer, so nodes settle there
   fireRadius: 44,
   fireCooldown: 0.22,
   refractory: 1.15,
-  hops: 4,
-  hopGain: 0.62,
-  fanOut: 4,
-  restingGap: [3.2, 7],
-  tones: 14, // steps of the node colour map
+  hops: 5,
+  hopGain: 0.66,
+  fanOut: 3,
+  // Activity that starts by itself: how many seconds apart, how strong, and
+  // how it travels (further than activity set off by the pointer).
+  restingGap: [1.1, 2.6],
+  restingStrength: 0.9,
+  restingHops: 8,
+  restingGain: 0.8,
+  restingFanOut: 2,
+  links: [0, 0.85], // where on the colour map the far and the near links are
+  glow: 1, // and where the activity is
 };
 
-// COLOUR MAPS: seventeen evenly spaced rows (1, 17, 33, ... 241, 256) of the
-// 256-row tables in colorcet's assets/CET folder, as red, green, blue from 0 to 1.
-const MAPS = {
-  // CET-I2, isoluminant_cgo_80_c38
-  isoluminant: [
-    [0.43773, 0.82141, 1],
-    [0.4427, 0.82712, 0.96359],
-    [0.4497, 0.83221, 0.91281],
-    [0.45956, 0.83656, 0.86075],
-    [0.47345, 0.83999, 0.80714],
-    [0.49309, 0.84219, 0.75172],
-    [0.52094, 0.84262, 0.69447],
-    [0.56021, 0.84035, 0.63646],
-    [0.61275, 0.83415, 0.58173],
-    [0.6745, 0.82363, 0.53744],
-    [0.73704, 0.81008, 0.50522],
-    [0.7964, 0.79477, 0.4807],
-    [0.85287, 0.77769, 0.46563],
-    [0.90605, 0.75903, 0.46152],
-    [0.95524, 0.7392, 0.46844],
-    [0.99999, 0.71865, 0.48503],
-    [1, 0.69907, 0.50753],
-  ],
-  // CET-L3, linear_kryw_0-100_c71
-  fire: [
-    [0, 0, 0],
-    [0.19751, 0.0015146, 0],
-    [0.29229, 0.0026532, 0.000019559],
-    [0.39003, 0.0050848, 0.000032782],
-    [0.49225, 0.0088392, 0.000014313],
-    [0.59839, 0.014551, 0.000019432],
-    [0.70784, 0.023412, 0.000017757],
-    [0.82007, 0.038493, 0],
-    [0.93061, 0.08131, 0],
-    [0.98672, 0.25425, 0],
-    [0.99866, 0.41145, 0],
-    [1, 0.54028, 0.0002582],
-    [1, 0.65327, 0.0043898],
-    [1, 0.75772, 0.014955],
-    [1, 0.85728, 0.037452],
-    [1, 0.9533, 0.14149],
-    [1, 1, 1],
-  ],
-  // CET-L8, linear_bmy_10-95_c71
-  bmy: [
-    [0.0018068, 0.058001, 0.36399],
-    [0.058053, 0.085134, 0.46278],
-    [0.17849, 0.103, 0.5417],
-    [0.33902, 0.095191, 0.57351],
-    [0.49008, 0.06569, 0.56843],
-    [0.6186, 0.039904, 0.5492],
-    [0.73255, 0.045402, 0.52338],
-    [0.83402, 0.097033, 0.49171],
-    [0.91008, 0.20098, 0.44141],
-    [0.95674, 0.31797, 0.37403],
-    [0.97586, 0.43355, 0.31962],
-    [0.9759, 0.54302, 0.27848],
-    [0.98273, 0.63635, 0.23762],
-    [0.9904, 0.72292, 0.21862],
-    [0.9879, 0.80953, 0.23491],
-    [0.97792, 0.89548, 0.26675],
-    [0.96182, 0.97559, 0.30477],
-  ],
-};
-
-// How each activity map is used: links run from `links[0]` (far) to
-// `links[1]` (near) along the map, and activity glows at `glow`.
-const ACTIVITY = {
-  bmy: { links: [0.2, 0.62], glow: 0.9 },
-  fire: { links: [0.36, 0.66], glow: 0.86 },
-};
-
-// A colour of a map at t from 0 to 1, as red, green, blue from 0 to 255.
-function sample(map, t) {
-  const at = Math.min(1, Math.max(0, t)) * (map.length - 1);
-  const low = Math.floor(at);
-  const high = Math.min(map.length - 1, low + 1);
-  return [0, 1, 2].map((channel) => Math.round((map[low][channel] + (map[high][channel] - map[low][channel]) * (at - low)) * 255));
-}
+// Elements whose text a visitor may want to select with a press and a drag.
+const TEXT = 'p, h1, h2, h3, h4, li, dt, dd, td, th, blockquote, figcaption, pre, code, time, span, em, strong';
 
 function distance(a, b) {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
-}
-
-// The choices a visitor cannot make but a designer can, kept as attributes of <html>.
-function choice(name, allowed) {
-  const value = document.documentElement.dataset[name];
-  return allowed.includes(value) ? value : allowed[0];
 }
 
 export function startNetwork(canvas) {
@@ -162,7 +99,9 @@ export function startNetwork(canvas) {
   let clock = 0;
   let running = false;
   const pointer = { x: -9999, y: -9999, seen: -10, ex: 0.5, ey: 0.5 };
-  const press = { held: false, since: 0, pull: 0 };
+  const press = { held: false, since: 0, reach: 0 };
+  // What dragging has added to the view: where it is, and where it is heading.
+  const view = { yaw: 0, pitch: 0, toYaw: 0, toPitch: 0, turning: false };
   const order = [];
 
   // NODES AND LINKS: places in millimetres, x to the right, y to the front, z up.
@@ -191,36 +130,24 @@ export function startNetwork(canvas) {
     neighbours[j].push(i);
     return { i, j };
   });
+  // Discs shrink as the nodes get more numerous, so the whole stays as dense.
+  const dot = (200 / nodes.length) ** 0.3;
   nodes.forEach((node, index) => {
-    node.size = 1 + Math.min(neighbours[index].length, 8) * 0.09;
+    node.size = dot * (1 + Math.min(neighbours[index].length, 8) * 0.05);
   });
-  const range = (axis) => {
+  const middle = [0, 1, 2].map((axis) => {
     const values = nodes.map((node) => node.p[axis]);
-    return [Math.min(...values), Math.max(...values)];
-  };
-  const extent = [range(0), range(1), range(2)];
-  const middle = extent.map(([low, high]) => (low + high) / 2);
+    return (Math.min(...values) + Math.max(...values)) / 2;
+  });
 
   // COLOURS AND SPRITES: one soft disc per node colour and per amount of blur.
   function paint() {
-    const nodeMode = choice('netNodes', ['position', 'networks']);
-    const activityMode = choice('netActivity', ['bmy', 'fire']);
-    const activity = ACTIVITY[activityMode];
-    let colours;
-    if (nodeMode === 'networks') {
-      colours = brain.networks.map((network) => network.colour);
-      for (const node of nodes) node.tone = node.network;
-    } else {
-      colours = Array.from({ length: SETTINGS.tones }, (_, step) => sample(MAPS.isoluminant, step / (SETTINGS.tones - 1)));
-      const [back, front] = extent[1];
-      for (const node of nodes) {
-        node.tone = Math.round(((node.p[1] - back) / (front - back)) * (SETTINGS.tones - 1));
-      }
-    }
-    linkColours = [0, 1, 2, 3].map((band) =>
-      sample(MAPS[activityMode], activity.links[0] + ((activity.links[1] - activity.links[0]) * band) / 3),
-    );
-    fireColour = sample(MAPS[activityMode], activity.glow);
+    const colours = brain.networks.map((network) => network.colour);
+    for (const node of nodes) node.tone = node.network;
+    // Links in four bands of depth, from far to near.
+    const [far, near] = SETTINGS.links;
+    linkColours = [0, 1, 2, 3].map((band) => sample(far + ((near - far) * band) / 3));
+    fireColour = sample(SETTINGS.glow);
 
     const disc = (colour, blur) => {
       const sprite = document.createElement('canvas');
@@ -250,7 +177,7 @@ export function startNetwork(canvas) {
     canvas.height = Math.round(height * ratio);
     const narrow = width < 720;
     scale = (narrow ? Math.min(width * 1.12, height * 0.9) : Math.min(width * 0.6, height * 1.02)) / 175;
-    centreX = width * (narrow ? 0.5 : 0.63);
+    centreX = width * 0.5;
     centreY = height * (narrow ? 0.56 : 0.53);
   }
 
@@ -280,19 +207,19 @@ export function startNetwork(canvas) {
   }
 
   // ACTIVITY: a node fires, and the firing travels along its links.
-  function fire(index, strength, hop) {
+  function fire(index, strength, hop, resting = false) {
     const node = nodes[index];
     if (!node || node.rest > clock) return;
     node.active = Math.max(node.active, strength);
     node.rest = clock + SETTINGS.refractory;
-    const next = strength * SETTINGS.hopGain;
-    if (hop >= SETTINGS.hops || next < 0.1) return;
+    const next = strength * (resting ? SETTINGS.restingGain : SETTINGS.hopGain);
+    if (hop >= (resting ? SETTINGS.restingHops : SETTINGS.hops) || next < 0.1) return;
     const targets = neighbours[index].filter((other) => nodes[other].rest <= clock);
-    while (targets.length > SETTINGS.fanOut) targets.splice(Math.floor(Math.random() * targets.length), 1);
+    while (targets.length > (resting ? SETTINGS.restingFanOut : SETTINGS.fanOut)) targets.splice(Math.floor(Math.random() * targets.length), 1);
     for (const other of targets) {
       const delay = 0.08 + distance(node.p, nodes[other].p) * 0.0042;
       pulses.push({ from: index, to: other, start: clock, end: clock + delay, strength });
-      queue.push({ at: clock + delay, index: other, strength: next, hop: hop + 1 });
+      queue.push({ at: clock + delay, index: other, strength: next, hop: hop + 1, resting });
     }
   }
 
@@ -313,18 +240,21 @@ export function startNetwork(canvas) {
     // Slow turn, a little steering from the pointer, and a turn with the scroll.
     pointer.ex += ((pointer.seen > clock - 4 ? pointer.x / width : 0.5) - pointer.ex) * Math.min(1, dt * 1.6);
     pointer.ey += ((pointer.seen > clock - 4 ? pointer.y / height : 0.5) - pointer.ey) * Math.min(1, dt * 1.6);
-    yaw = -0.62 + Math.sin(clock * 0.07) * 0.3 + (pointer.ex - 0.5) * 0.22 + window.scrollY * 0.00045;
-    pitch = 0.14 + (pointer.ey - 0.5) * 0.12;
+    const follow = Math.min(1, dt * SETTINGS.dragEase);
+    view.yaw += (view.toYaw - view.yaw) * follow;
+    view.pitch += (view.toPitch - view.pitch) * follow;
+    yaw = -0.62 + view.yaw + Math.sin(clock * SETTINGS.turn[0]) * SETTINGS.turn[1] + (pointer.ex - 0.5) * 0.22 + window.scrollY * 0.00045;
+    pitch = 0.14 + view.pitch + (pointer.ey - 0.5) * 0.12;
 
-    // The pull of a press grows while it is held and lets go at once.
+    // The reach of a press grows while it is held and is gone at once on release.
     if (press.held) {
-      const held = clock - press.since;
-      press.pull = Math.min(SETTINGS.pullMost, SETTINGS.pullRise[0] * held + SETTINGS.pullRise[1] * held * held);
+      const most = Math.max(width, height) * SETTINGS.pressReachMost;
+      press.reach = Math.min(most, SETTINGS.pressReach * Math.exp((clock - press.since) / SETTINGS.pressGrowth));
     } else {
-      press.pull = 0;
+      press.reach = 0;
     }
 
-    // Forces: links share displacement, springs pull home, a press pulls to the pointer.
+    // Forces: links share displacement, springs pull home, a press attracts to the pointer.
     for (const { i, j } of links) {
       const a = nodes[i];
       const b = nodes[j];
@@ -335,15 +265,26 @@ export function startNetwork(canvas) {
       b.vx -= fx * dt;
       b.vy -= fy * dt;
     }
+    // The attraction is that of a mass with a soft core: at a distance d from
+    // the pointer it is  spring x reach^3 x d / (d^2 + core^2)^1.5. Far away
+    // that is reach^3 / d^2, far weaker than the spring that holds a node in
+    // place; near d = reach the two are equal, and inside it the node falls in.
     const slow = Math.exp(-SETTINGS.damping * dt);
-    const pull = press.pull * SETTINGS.spring;
+    const mass = SETTINGS.spring * press.reach ** 3;
+    const core = (press.reach * SETTINGS.pressCore) ** 2;
     for (const node of nodes) {
-      if (pull > 0) {
-        node.vx += (pointer.x - node.hx - node.dx) * pull * dt;
-        node.vy += (pointer.y - node.hy - node.dy) * pull * dt;
+      let ease = slow;
+      if (mass > 0) {
+        const gx = pointer.x - node.hx - node.dx;
+        const gy = pointer.y - node.hy - node.dy;
+        const gap = gx * gx + gy * gy + core;
+        const pull = (mass / (gap * Math.sqrt(gap))) * dt;
+        node.vx += gx * pull;
+        node.vy += gy * pull;
+        ease = Math.exp(-(SETTINGS.damping + (SETTINGS.pressDrag * core) / gap) * dt);
       }
-      node.vx = (node.vx - node.dx * SETTINGS.spring * dt) * slow;
-      node.vy = (node.vy - node.dy * SETTINGS.spring * dt) * slow;
+      node.vx = (node.vx - node.dx * SETTINGS.spring * dt) * ease;
+      node.vy = (node.vy - node.dy * SETTINGS.spring * dt) * ease;
       node.dx += node.vx * dt;
       node.dy += node.vy * dt;
       node.active *= Math.exp(-dt / 0.55);
@@ -353,11 +294,11 @@ export function startNetwork(canvas) {
     if (queue.length) {
       const due = queue.filter((event) => event.at <= clock);
       queue = queue.filter((event) => event.at > clock);
-      for (const event of due) fire(event.index, event.strength, event.hop);
+      for (const event of due) fire(event.index, event.strength, event.hop, event.resting);
     }
     pulses = pulses.filter((pulse) => pulse.end + 0.35 > clock);
     if (clock > nextResting) {
-      fire(Math.floor(Math.random() * nodes.length), 0.75, 0);
+      fire(Math.floor(Math.random() * nodes.length), SETTINGS.restingStrength, 0, true);
       nextResting = clock + SETTINGS.restingGap[0] + Math.random() * (SETTINGS.restingGap[1] - SETTINGS.restingGap[0]);
     }
   }
@@ -378,17 +319,16 @@ export function startNetwork(canvas) {
     const narrow = width < 720;
     const strength = narrow ? 0.7 : 1;
 
-    // Links, in four bands of depth so each band is one stroke.
+    // Links, in four bands of depth, so each band is one stroke.
     const bands = [[], [], [], []];
     for (const edge of links) {
-      const a = nodes[edge.i];
-      const b = nodes[edge.j];
-      bands[Math.min(3, Math.floor(level((a.depth + b.depth) / 2) * 4))].push(edge);
+      bands[Math.min(3, Math.floor(level((nodes[edge.i].depth + nodes[edge.j].depth) / 2) * 4))].push(edge);
     }
     bands.forEach((band, index) => {
+      if (!band.length) return;
       const [r, g, b] = linkColours[index];
-      context.strokeStyle = `rgba(${r},${g},${b},${(0.16 + index * 0.09) * strength})`;
-      context.lineWidth = 0.6 + index * 0.18;
+      context.strokeStyle = `rgba(${r},${g},${b},${(0.11 + index * 0.07) * strength})`;
+      context.lineWidth = 0.5 + index * 0.14;
       context.beginPath();
       for (const edge of band) {
         context.moveTo(nodes[edge.i].sx, nodes[edge.i].sy);
@@ -409,7 +349,7 @@ export function startNetwork(canvas) {
       const headY = a.sy + (b.sy - a.sy) * along;
       const tail = Math.max(0, along - 0.45);
       context.strokeStyle = `rgba(${fr},${fg},${fb},${0.75 * pulse.strength * fade})`;
-      context.lineWidth = 1.5;
+      context.lineWidth = 1.3;
       context.beginPath();
       context.moveTo(a.sx + (b.sx - a.sx) * tail, a.sy + (b.sy - a.sy) * tail);
       context.lineTo(headX, headY);
@@ -449,8 +389,8 @@ export function startNetwork(canvas) {
   }
 
   function rest() {
-    yaw = -0.62 + window.scrollY * 0.00045;
-    pitch = 0.14;
+    yaw = -0.62 + view.yaw + window.scrollY * 0.00045;
+    pitch = 0.14 + view.pitch;
     draw();
   }
 
@@ -462,7 +402,7 @@ export function startNetwork(canvas) {
       requestAnimationFrame(frame);
     } else if (!shouldRun) {
       running = false;
-      press.held = false;
+      up();
       if (still.matches) rest();
     }
   }
@@ -470,6 +410,13 @@ export function startNetwork(canvas) {
   // POINTER
   function move(event) {
     if (event.pointerType === 'touch' && !press.held) return;
+    // A drag while pressed turns the view: sideways about the upright axis,
+    // up and down as a tilt, which stops before the view goes over the top.
+    if (view.turning) {
+      view.toYaw += (event.clientX - pointer.x) * SETTINGS.dragTurn;
+      const tilt = view.toPitch + (event.clientY - pointer.y) * SETTINGS.dragTurn;
+      view.toPitch = Math.max(-SETTINGS.dragTilt, Math.min(SETTINGS.dragTilt, tilt));
+    }
     pointer.x = event.clientX;
     pointer.y = event.clientY;
     pointer.seen = clock;
@@ -484,7 +431,7 @@ export function startNetwork(canvas) {
   function down(event) {
     if (still.matches || event.button > 0) return;
     const target = event.target;
-    if (target instanceof Element && target.closest('a, button, input, textarea, select, summary, label, [data-no-net]')) {
+    if (!(target instanceof Element) || target.closest('a, button, input, textarea, select, summary, label, [data-no-net]')) {
       return;
     }
     pointer.x = event.clientX;
@@ -492,12 +439,18 @@ export function startNetwork(canvas) {
     pointer.seen = clock;
     press.held = true;
     press.since = clock;
+    // A press on text is left to select the text; anywhere else a drag turns
+    // the view, and the page's text is kept from being selected meanwhile.
+    view.turning = event.pointerType !== 'touch' && !target.closest(TEXT);
+    document.documentElement.toggleAttribute('data-turning', view.turning);
     const index = nearestNode(pointer.x, pointer.y, 160);
     if (index >= 0) fire(index, 1, 0);
   }
 
   function up() {
     press.held = false;
+    view.turning = false;
+    document.documentElement.removeAttribute('data-turning');
   }
 
   // START
@@ -514,15 +467,10 @@ export function startNetwork(canvas) {
   window.addEventListener('blur', up);
   window.addEventListener('scroll', () => !running && still.matches && rest(), { passive: true });
   document.addEventListener('visibilitychange', refresh);
-  // A new palette or a new choice of maps repaints the discs.
-  document.addEventListener('palette-change', () => {
-    paint();
-    if (!running) draw();
-  });
   still.addEventListener('change', refresh);
   if (still.matches) rest();
   refresh();
 
   // For checks while developing: the state can be read.
-  if (import.meta.env.DEV) window.__net = { nodes, links, press, pointer };
+  if (import.meta.env.DEV) window.__net = { nodes, links, press, pointer, view, angles: () => [yaw, pitch], clock: () => clock };
 }

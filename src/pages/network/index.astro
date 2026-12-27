@@ -4,15 +4,22 @@ import { listedProfiles } from '../../data/site';
 
 const scholar = listedProfiles.find((profile) => profile.name === 'Google Scholar');
 const orcid = listedProfiles.find((profile) => profile.name === 'ORCID');
-// The kinds of connection the map will show, from the closest outwards.
-const circles = ['Close collaborators', 'Co-authors', 'Research community', 'Thinkers across disciplines', 'Giants of the past'];
+// The kinds of connection the map will show, from the closest outwards,
+// each with a colour: five steps along CET-I2, the map of the background's links.
+const circles = [
+  { name: 'Close collaborators', colour: '#70d1ff' },
+  { name: 'Co-authors', colour: '#79d6ce' },
+  { name: 'Research community', colour: '#9cd594' },
+  { name: 'Thinkers across disciplines', colour: '#d9c677' },
+  { name: 'Giants of the past', colour: '#ffb282' },
+];
 ---
 
 <Base
   title="Network"
   description="An acknowledgement of the people whose passion, work, company and brilliance have shaped the research of Sina Mansour L."
 >
-  <div class="page-head">
+  <div class="page-head wide close">
     <h1>On the shoulders of giants</h1>
     <p>
       My research and scientific interests are influenced by many brilliant minds to whom I am forever indebted.
@@ -23,7 +30,7 @@ const circles = ['Close collaborators', 'Co-authors', 'Research community', 'Thi
   </div>
 
   <ul class="circles" aria-label="Kinds of connection">
-    {circles.map((circle) => <li>{circle}</li>)}
+    {circles.map((circle) => <li style={`--c: ${circle.colour}`}>{circle.name}</li>)}
   </ul>
 
   <p class="note">The map itself is being drawn and will appear here.</p>

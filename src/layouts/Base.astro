@@ -1,7 +1,27 @@
 ---
 import { ClientRouter } from 'astro:transitions';
+import { getImage } from 'astro:assets';
+import coinFace from '../assets/coin-face.webp';
+import coinBrain from '../assets/coin-brain.webp';
+// Fonts are served from the site itself: the Latin and extended Latin parts of each.
+import '@fontsource/gentium-book-plus/latin-400.css';
+import '@fontsource/gentium-book-plus/latin-ext-400.css';
+import '@fontsource/gentium-book-plus/latin-400-italic.css';
+import '@fontsource/gentium-book-plus/latin-ext-400-italic.css';
+import '@fontsource/gentium-book-plus/latin-700.css';
+import '@fontsource/gentium-book-plus/latin-ext-700.css';
+import '@fontsource/ubuntu/latin-300.css';
+import '@fontsource/ubuntu/latin-ext-300.css';
+import '@fontsource/ubuntu/latin-300-italic.css';
+import '@fontsource/ubuntu/latin-ext-300-italic.css';
+import '@fontsource/ubuntu/latin-400.css';
+import '@fontsource/ubuntu/latin-ext-400.css';
+import '@fontsource/ubuntu/latin-500.css';
+import '@fontsource/ubuntu/latin-ext-500.css';
+import '@fontsource/ubuntu-mono/latin-400.css';
+import '@fontsource/ubuntu-mono/latin-ext-400.css';
 import '../styles/global.css';
-import { site, menu, listedProfiles } from '../data/site';
+import { site, menu, homeProfiles } from '../data/site';
 import { bare, link } from '../lib/paths';
 
 interface Props {
@@ -20,17 +40,13 @@ if (!pathname.endsWith('/') && !/^\/(publication|talks|teaching)\/./.test(pathna
 }
 const address = new URL(pathname, Astro.site).href;
 const imageAddress = new URL(image, Astro.site).href;
-// Design choices that can be switched while developing: the attribute of <html>
-// each sets, and its values, the first being the one used when nothing is chosen.
-const options = [
-  { name: 'palette', label: 'palette', values: ['plasma', 'viridis', 'cividis', 'magma', 'bone'] },
-  { name: 'netNodes', label: 'nodes', values: ['position', 'networks'] },
-  { name: 'netActivity', label: 'activity', values: ['bmy', 'fire'] },
-];
+// The logo is a coin: the two pictures are its sides (see src/scripts/coin.js).
+const face = await getImage({ src: coinFace, width: 96 });
+const brain = await getImage({ src: coinBrain, width: 96 });
 ---
 
 <!doctype html>
-<html lang="en" data-page={pathname === '/' ? 'home' : 'inner'}>
+<html lang="en" transition:animate="none" data-page={pathname === '/' ? 'home' : 'inner'}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -47,39 +63,34 @@ const options = [
     <meta name="twitter:title" content={title || site.name} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={imageAddress} />
-    <link rel="icon" type="image/png" sizes="32x32" href={link('/images/favicon-32x32.png')} />
-    <link rel="icon" type="image/png" sizes="16x16" href={link('/images/favicon-16x16.png')} />
+    <link rel="icon" type="image/png" sizes="32x32" href={link('/images/favicon-32x32.png')} transition:persist="icon-32" />
+    <link rel="icon" type="image/png" sizes="16x16" href={link('/images/favicon-16x16.png')} transition:persist="icon-16" />
     <link rel="apple-touch-icon" sizes="180x180" href={link('/images/apple-touch-icon.png')} />
     <link rel="alternate" type="application/rss+xml" title={site.name} href={link('/feed.xml')} />
     <link rel="sitemap" href={link('/sitemap-index.xml')} />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:ital,wght@0,400;0,700;1,400&family=Ubuntu:ital,wght@0,300;0,400;0,500;1,300&family=Ubuntu+Mono&display=swap"
-    />
-    <script is:inline>
-      // The design choices made while developing, applied before the first paint.
-      try {
-        for (const name of ['palette', 'netNodes', 'netActivity']) {
-          const value = localStorage.getItem(name);
-          if (value) document.documentElement.dataset[name] = value;
-        }
-      } catch {}
-    </script>
     <ClientRouter />
   </head>
   <body>
+    <canvas id="ground" aria-hidden="true" transition:persist="ground"></canvas>
     <canvas id="net" aria-hidden="true" transition:persist="net"></canvas>
 
     <header class="bar" transition:persist="bar">
       <div class="bar-inner">
-        <a class="wordmark" href={link('/')}>{site.name}</a>
+        <a class="wordmark" href={link('/')}>
+          <span class="coin" aria-hidden="true">
+            <span class="coin-turn">
+              <img class="coin-side" src={face.src} alt="" width="34" height="34" />
+              <img class="coin-side coin-back" src={brain.src} alt="" width="34" height="34" />
+            </span>
+          </span>
+          {site.name}
+        </a>
         <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
         <nav aria-label="Main">
           <ul class="menu" id="menu">
             {menu.map((entry) => <li><a href={link(entry.href)} data-tab={entry.href}>{entry.label}</a></li>)}
           </ul>
+          <span class="menu-marker" aria-hidden="true"></span>
         </nav>
       </div>
     </header>
@@ -92,90 +103,91 @@ const options = [
       <div class="foot-inner">
         <span>© {new Date().getFullYear()} {site.name}</span>
         <span class="foot-links">
-          {listedProfiles.slice(0, 4).map((profile) => <a href={profile.href} rel="me noopener">{profile.name}</a>)}
+          {homeProfiles.map((profile) => <a href={profile.href} rel="me noopener">{profile.name}</a>)}
           <a href={link('/feed.xml')}>RSS</a>
         </span>
       </div>
     </footer>
 
-    {
-      import.meta.env.DEV && (
-        <div class="options" transition:persist="options" data-no-net>
-          {options.map((option) => (
-            <div>
-              <span>{option.label}</span>
-              {option.values.map((value, index) => (
-                <button type="button" data-option={option.name} data-value={value} data-first={index === 0 ? '' : undefined}>
-                  {value}
-                </button>
-              ))}
-            </div>
-          ))}
-        </div>
-      )
-    }
-
     <script>
       import { startNetwork } from '../scripts/brainnet.js';
+      import { startGround } from '../scripts/ground.js';
+      import { startWaves } from '../scripts/waves.js';
+      import { startCoin } from '../scripts/coin.js';
       import { bare } from '../lib/paths';
 
-      // BACKGROUND: started once; the canvas is carried from page to page.
+      // BACKGROUND: started once; the two canvases are carried from page to page.
+      startGround(document.getElementById('ground'));
       startNetwork(document.getElementById('net'));
+      // The waves behind pictures, and the coin of the logo, which turns to
+      // its other side every few seconds, in the bar and in the browser's tab.
+      startWaves();
+      startCoin();
 
-      // MENU: mark the tab that holds the current page, and close the menu after a move.
+      // MENU: mark the tab that holds the current page, slide the line under
+      // it, and close the menu after a move.
       const tabFor = (path: string) => {
         if (path.startsWith('/publication') || path.startsWith('/talks')) return '/research/';
         if (path.startsWith('/teaching') || path.startsWith('/cv')) return '/about/';
         return path === '/' ? '/' : `/${path.split('/')[1]}/`;
       };
-      const markMenu = () => {
-        const current = tabFor(bare(location.pathname));
+      const marker = document.querySelector<HTMLElement>('.menu-marker');
+      const placeMarker = () => {
+        const current = document.querySelector<HTMLElement>('.menu a[aria-current="page"]');
+        const frame = marker?.parentElement;
+        if (!marker || !frame) return;
+        if (!current || !current.offsetParent) {
+          marker.style.opacity = '0';
+          return;
+        }
+        const from = frame.getBoundingClientRect();
+        const to = current.getBoundingClientRect();
+        marker.style.opacity = '1';
+        marker.style.width = `${to.width}px`;
+        marker.style.transform = `translate(${to.left - from.left}px, ${to.bottom - from.top - 2}px)`;
+        // The first placement is not a move, so it is not animated.
+        requestAnimationFrame(() => marker.setAttribute('data-placed', ''));
+      };
+      const markMenu = (path = bare(location.pathname)) => {
+        const current = tabFor(path);
         document.querySelectorAll<HTMLAnchorElement>('.menu a').forEach((link) => {
           if (link.dataset.tab === current) link.setAttribute('aria-current', 'page');
           else link.removeAttribute('aria-current');
         });
+        placeMarker();
+      };
+      const closeMenu = () => {
         document.getElementById('menu')?.removeAttribute('data-open');
         document.querySelector('.menu-toggle')?.setAttribute('aria-expanded', 'false');
       };
-      document.addEventListener('astro:page-load', markMenu);
+      document.addEventListener('astro:page-load', () => {
+        markMenu();
+        closeMenu();
+      });
+      window.addEventListener('resize', placeMarker);
+      document.fonts?.ready.then(placeMarker);
       document.querySelector('.menu-toggle')?.addEventListener('click', (event) => {
         const list = document.getElementById('menu');
         const open = list?.toggleAttribute('data-open');
         (event.currentTarget as HTMLElement).setAttribute('aria-expanded', String(Boolean(open)));
       });
 
-      // DESIGN OPTIONS: buttons for the palette and the network's colours,
-      // present while developing only. A choice is kept for later visits.
-      const choices = [...document.querySelectorAll<HTMLElement>('[data-option]')];
-      const names = [...new Set(choices.map((button) => button.dataset.option as string))];
-      const markChoices = () => {
-        for (const button of choices) {
-          const current = document.documentElement.dataset[button.dataset.option as string];
-          const chosen = current ? current === button.dataset.value : button.hasAttribute('data-first');
-          button.setAttribute('aria-pressed', String(chosen));
-        }
-      };
-      for (const button of choices) {
-        button.addEventListener('click', () => {
-          const name = button.dataset.option as string;
-          document.documentElement.dataset[name] = button.dataset.value;
-          try {
-            localStorage.setItem(name, button.dataset.value as string);
-          } catch {}
-          markChoices();
-          document.dispatchEvent(new CustomEvent('palette-change'));
-        });
-      }
-      markChoices();
-      // The page kind and the design choices are attributes of <html>, which a page change replaces.
+      // PAGE CHANGES: the line in the menu sets off at once; the page fades out
+      // while the next one is fetched, and the next one fades in (a style rule
+      // on <main> does that for every page that arrives).
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+      document.addEventListener('astro:before-preparation', (event) => {
+        markMenu(bare(event.to.pathname));
+        if (still.matches) return;
+        const load = event.loader;
+        event.loader = async () => {
+          document.documentElement.setAttribute('data-leaving', '');
+          await Promise.all([load(), new Promise((done) => setTimeout(done, 170))]);
+        };
+      });
+      // The page kind is an attribute of <html>, which a page change replaces.
       document.addEventListener('astro:after-swap', () => {
         document.documentElement.dataset.page = bare(location.pathname) === '/' ? 'home' : 'inner';
-        try {
-          for (const name of names) {
-            const value = localStorage.getItem(name);
-            if (value) document.documentElement.dataset[name] = value;
-          }
-        } catch {}
       });
     </script>
   </body>

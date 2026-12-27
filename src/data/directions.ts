@@ -1,33 +1,38 @@
-// DIRECTIONS: the four areas of work shown two by two on the home page.
-// `tag` is the Research filter a card leads to.
+// DIRECTIONS: the four areas of work shown on the home page. `tag` is the
+// Research filter a card leads to; `image` names its picture in
+// src/assets/directions/, and `alt` says what the picture shows.
 
 export const directions = [
   {
-    motif: 'network',
-    title: 'Applications of computational sciences in neuroscience and medicine',
-    text: 'Algorithms, network science and statistics put to work on questions about the brain and its disorders.',
+    image: 'network-science',
+    alt: 'A cartoon of the researcher drawing on a folded map of the brain, a brain network in his thoughts',
+    title: 'Understanding the brain through network science',
+    text: 'Applying computational algorithms, network science and statistical modelling to map the intricate connections of the human brain, uncover the principles governing its organisation and understand how these are altered in neurological and psychiatric conditions.',
     tag: 'connectomics',
-    more: 'Work on connectomics',
+    more: 'Explore connectomics',
   },
   {
-    motif: 'modes',
-    title: 'Development of methods, tools and software toolboxes',
-    text: 'Open methods and software that others can inspect, reuse and build on.',
+    image: 'open-software',
+    alt: 'A cartoon of the researcher holding a laptop with code and a chart, and an open box of software tools',
+    title: 'Developing open methods and research software',
+    text: 'Developing novel computational methods and translating them into accessible, open-source software. Through transparent implementations, tutorials and reproducible examples, these tools enable researchers to explore new questions and build on existing discoveries.',
     tag: 'software',
-    more: 'Software and tools',
+    more: 'Explore software and tools',
   },
   {
-    motif: 'layers',
-    title: 'Uncovering the secrets of the human brain, cognition and behavior via machine learning and AI',
-    text: 'Models that link brain connectivity to individual differences in cognition and behavior.',
+    image: 'learning-behaviour',
+    alt: 'A cartoon of the researcher at a whiteboard, drawing a neural network from brain images to speech, movement, ideas, vision and memory, beside a small robot',
+    title: 'Linking brain organisation to cognition and behaviour',
+    text: 'Harnessing machine learning and artificial intelligence to uncover complex relationships between brain structure, function and behaviour. Predictive models offer a window into how differences in brain connectivity relate to the cognitive abilities and behavioural traits that distinguish individuals.',
     tag: 'machine-learning',
-    more: 'Work with machine learning and AI',
+    more: 'Explore machine learning and AI',
   },
   {
-    motif: 'chart',
-    title: 'Developing practical tools to empower the future of personalized clinical care',
-    text: 'Normative models and brain charts that turn large datasets into measures for one person at a time.',
+    image: 'clinical-care',
+    alt: 'A cartoon of the researcher showing a brain chart on a tablet, beside a smiling brain sitting in an MRI scanner',
+    title: 'Advancing personalised approaches to clinical care',
+    text: 'Drawing on large-scale neuroimaging datasets to develop normative models and brain charts that capture the diversity of healthy brains across the lifespan. These tools can reveal individual patterns of brain abnormalities, paving the way towards more personalised assessment and care.',
     tag: 'normative-modeling',
-    more: 'Work on normative modeling',
+    more: 'Explore normative modelling',
   },
 ] as const;

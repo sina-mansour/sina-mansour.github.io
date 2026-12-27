@@ -16,18 +16,18 @@ const shownFirst = count((item) => item.kinds.includes(first));
 
 <Base
   title="Research"
-  description="Publications, talks, posters and workshops by Sina Mansour L., searchable and grouped by topic and method."
+  description="Publications, talks, posters, workshops and software by Sina Mansour L., searchable and grouped by topic and method."
 >
-  <div class="page-head">
+  <div class="page-head close">
     <h1>Research</h1>
-    <p>Publications, talks, posters and workshops. Search, or narrow the list by kind and by tag.</p>
+    <p>Publications, talks, posters, workshops and software. Search, or narrow the list by kind and by tag.</p>
   </div>
 
   <div data-research data-pagefind-ignore>
     <div class="research-top">
       <div class="search-row">
         <label class="search">
-          <span class="visually-hidden">Search publications, talks, posters and workshops</span>
+          <span class="visually-hidden">Search publications, talks, posters, workshops and software</span>
           <input type="search" placeholder="Search titles, venues and abstracts" autocomplete="off" data-search />
           <span class="search-count" data-count aria-live="polite">{shownFirst} of {items.length}</span>
         </label>
@@ -36,7 +36,7 @@ const shownFirst = count((item) => item.kinds.includes(first));
         </button>
       </div>
       <div class="chosen" data-chosen aria-label="Filters in use">
-        <button class="chip" type="button" aria-label={`Remove the filter ${kindLabels[first].many}`}>
+        <button class="chip" type="button" data-kind={first} aria-label={`Remove the filter ${kindLabels[first].many}`}>
           <span>{kindLabels[first].many}</span>
           <span class="x" aria-hidden="true">×</span>
         </button>
@@ -94,7 +94,7 @@ const shownFirst = count((item) => item.kinds.includes(first));
                   .filter((tag) => tag.group === group)
                   .map((tag) => (
                     <li>
-                      <button class="filter" type="button" data-tag-filter={tag.id} aria-pressed="false">
+                      <button class="filter" type="button" data-tag-filter={tag.id} aria-pressed="false" title={tag.about}>
                         <span>{tag.label}</span>
                         <span class="n">{count((item) => item.tags.includes(tag))}</span>
                       </button>
@@ -184,10 +184,13 @@ const shownFirst = count((item) => item.kinds.includes(first));
     };
 
     // The filters in use, each with a way to remove it, kept in view above the list.
-    const chip = (text: string, remove: () => void) => {
+    const chip = (text: string, remove: () => void, mark: { kind?: string; tag?: string } = {}) => {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'chip';
+      // The chip is coloured by what it stands for: a kind, or a tag.
+      if (mark.kind) button.dataset.kind = mark.kind;
+      if (mark.tag) button.dataset.tag = mark.tag;
       button.setAttribute('aria-label', `Remove the filter ${text}`);
       const name = document.createElement('span');
       name.textContent = text;
@@ -206,11 +209,11 @@ const shownFirst = count((item) => item.kinds.includes(first));
       chosen.replaceChildren();
       if (state.kind !== 'all') {
         const button = kindButtons.find((candidate) => candidate.dataset.kindFilter === state.kind);
-        chosen.append(chip(labelOf(button), () => (state.kind = 'all')));
+        chosen.append(chip(labelOf(button), () => (state.kind = 'all'), { kind: state.kind }));
       }
       for (const tag of state.tags) {
         const button = tagButtons.find((candidate) => candidate.dataset.tagFilter === tag);
-        chosen.append(chip(labelOf(button) || tag, () => state.tags.delete(tag)));
+        chosen.append(chip(labelOf(button) || tag, () => state.tags.delete(tag), { tag }));
       }
       if (state.query) {
         chosen.append(
@@ -324,10 +327,26 @@ const shownFirst = count((item) => item.kinds.includes(first));
       show();
     });
 
-    // The filters on the right stay below the top area, whatever its height.
+    // The filters on the right stay below the top area, whatever its height,
+    // and are never taller than the room left under their top edge: until the
+    // page is scrolled far enough for them to stick, that edge is lower down.
     const top = root.querySelector<HTMLElement>('.research-top')!;
-    const measure = () => root.style.setProperty('--top-height', `${Math.round(top.getBoundingClientRect().height)}px`);
-    new ResizeObserver(measure).observe(top);
+    const filters = root.querySelector<HTMLElement>('.filters')!;
+    let waiting = false;
+    const measure = () => {
+      waiting = false;
+      root.style.setProperty('--top-height', `${Math.round(top.getBoundingClientRect().height)}px`);
+      const room = window.innerHeight - filters.getBoundingClientRect().top - 16;
+      filters.style.setProperty('--room', `${Math.max(160, Math.round(room))}px`);
+    };
+    const measureSoon = () => {
+      if (waiting || !root.isConnected) return;
+      waiting = true;
+      requestAnimationFrame(measure);
+    };
+    new ResizeObserver(measureSoon).observe(top);
+    window.addEventListener('scroll', measureSoon, { passive: true });
+    window.addEventListener('resize', measureSoon, { passive: true });
     measure();
 
     if (state.query) search();

@@ -35,21 +35,39 @@ export const menu = [
   { label: 'About', href: '/about/' },
 ];
 
-// An empty href means the address is still to come; the entry is then left out.
+// PROFILES, in the order they are listed on the Online tab. `icon` names a
+// mark in icons.ts; `home` puts the link on the home page too. An empty href
+// means the address is still to come; the entry is then left out everywhere.
 export const profiles = [
   {
     name: 'Google Scholar',
     handle: 'Publications and citations',
     href: 'https://scholar.google.com/citations?user=GVoC568AAAAJ&hl=en&oi=ao',
+    icon: 'googlescholar',
+    home: true,
   },
-  { name: 'ORCID', handle: '0000-0002-5695-5696', href: 'https://orcid.org/0000-0002-5695-5696' },
-  { name: 'GitHub', handle: 'sina-mansour', href: 'https://github.com/sina-mansour' },
-  { name: 'X', handle: '@Sina_Mansour_L', href: 'https://x.com/Sina_Mansour_L' },
-  { name: 'LinkedIn', handle: '', href: '' },
-  { name: 'Bluesky', handle: '', href: '' },
+  { name: 'ORCID', handle: '0000-0002-5695-5696', href: 'https://orcid.org/0000-0002-5695-5696', icon: 'orcid', home: true },
+  { name: 'GitHub', handle: 'sina-mansour', href: 'https://github.com/sina-mansour', icon: 'github', home: true },
+  {
+    name: 'Bluesky',
+    handle: '@sinamansourl.bsky.social',
+    href: 'https://bsky.app/profile/sinamansourl.bsky.social',
+    icon: 'bluesky',
+    home: true,
+  },
+  { name: 'X', handle: '@Sina_Mansour_L', href: 'https://x.com/Sina_Mansour_L', icon: 'x', home: true },
+  { name: 'LinkedIn', handle: '', href: '', icon: 'profile', home: false },
+  {
+    name: 'Unimelb',
+    handle: 'University of Melbourne public academic profile (Find an Expert page)',
+    href: 'https://findanexpert.unimelb.edu.au/profile/887017',
+    icon: 'profile',
+    home: false,
+  },
   // Not kept up to date, so not listed: give it its address back to list it again.
   // https://www.researchgate.net/profile/Sina_Mansour_Lakouraj
-  { name: 'ResearchGate', handle: 'Sina Mansour Lakouraj', href: '' },
+  { name: 'ResearchGate', handle: 'Sina Mansour Lakouraj', href: '', icon: 'profile', home: false },
 ];
 
 export const listedProfiles = profiles.filter((profile) => profile.href);
+export const homeProfiles = listedProfiles.filter((profile) => profile.home);

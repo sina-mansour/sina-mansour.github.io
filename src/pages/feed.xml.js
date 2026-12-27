@@ -10,11 +10,13 @@ export async function GET(context) {
     description: site.description,
     site: context.site,
     trailingSlash: false,
-    items: items.map((item) => ({
-      title: item.title,
-      link: item.href,
-      pubDate: item.date,
-      description: `${kindLabels[item.kind].one} · ${item.venue}. ${summary(item.excerpt || item.entry.body, 300)}`,
-    })),
+    items: items
+      .filter((item) => item.entry)
+      .map((item) => ({
+        title: item.title,
+        link: item.href,
+        pubDate: item.date,
+        description: `${kindLabels[item.kind].one} · ${item.venue}. ${summary(item.excerpt || item.entry.body, 300)}`,
+      })),
   });
 }

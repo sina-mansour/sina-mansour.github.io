@@ -1,5 +1,5 @@
 ---
-// ITEM ROW: one publication, talk, poster or workshop in a list.
+// ITEM ROW: one publication, talk, poster, workshop or piece of software in a list.
 import { kindLabels, monthYear, type Item } from '../lib/content';
 import { link } from '../lib/paths';
 
@@ -28,7 +28,7 @@ const data = filterable
 
 <li class="item" {...data} hidden={hidden} data-weight={weight ? item.weight.toFixed(4) : undefined}>
   <div class="item-when">
-    <span>{monthYear(item.date)}</span>
+    <span>{item.when ?? monthYear(item.date)}</span>
     <span class="item-kind" data-kind={item.kind}>{kindLabels[item.kind].one}</span>
   </div>
   <div>
@@ -40,7 +40,7 @@ const data = filterable
       item.tags.length > 0 && (
         <div class="item-tags">
           {item.tags.map((tag) => (
-            <a href={link(`/research/?kind=all&tag=${tag.id}`)} data-tag-link={tag.id}>
+            <a href={link(`/research/?kind=all&tag=${tag.id}`)} data-tag-link={tag.id} title={tag.about}>
               {tag.label}
             </a>
           ))}

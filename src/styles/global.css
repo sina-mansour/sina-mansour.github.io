@@ -1,49 +1,57 @@
 /* GROUND AND TYPE: slate page, black bar, Gentium Book for headings, Ubuntu for the rest. */
 :root {
-  --bg: #1f2328;
-  --raised: #262b31;
+  --bg: #25282c;
+  --raised: #2c3034;
   --bar: #000;
   --ink: #e9e8e3;
   --soft: #c9cacb;
   --muted: #9ea3a9;
-  --line: #3a4048;
+  --line: #40454b;
   --head: 'Gentium Book Plus', 'Gentium Book Basic', 'Gentium Plus', Georgia, serif;
   --body: 'Ubuntu', 'Helvetica Neue', Arial, sans-serif;
   --mono: 'Ubuntu Mono', ui-monospace, 'DejaVu Sans Mono', monospace;
-  --wrap: 1160px;
+  /* The column grows on wide windows: 1160px up to a 1400px window, 1560px from about 2070px. */
+  --wrap: clamp(1160px, 1160px + (100vw - 1400px) * 0.6, 1560px);
   --pad: clamp(18px, 4vw, 44px);
   --bar-height: 56px;
   color-scheme: dark;
 }
 
-/* PALETTES: each is a run of stops from one colour map; --a1 to --a3 colour the
-   page. The background network takes its colours from its own maps (see
-   src/scripts/brainnet.js). */
-:root,
-[data-palette='plasma'] {
-  --a1: #f4976c;
-  --a2: #e578a6;
-  --a3: #f6cf4c;
+/* ACCENT: the colour of links under the pointer, of the current tab, of
+   whatever is chosen, and of tags. */
+:root {
+  --accent: #74d0e4;
+  --underline: rgba(116, 208, 228, 0.55);
 }
-[data-palette='viridis'] {
-  --a1: #5fd0ae;
-  --a2: #a9dc55;
-  --a3: #fde725;
+
+/* COLOURS WITH A MEANING: one for each kind of item; tags take the accent. */
+:root {
+  --k-publication: #f4976c;
+  --k-talk: #e578a6;
+  --k-poster: #f6cf4c;
+  --k-workshop: #b69df8;
+  --k-software: #7fd88f;
+  --k-tag: var(--accent);
 }
-[data-palette='cividis'] {
-  --a1: #dcc96a;
-  --a2: #a9b7d8;
-  --a3: #fee838;
+[data-kind='publication'],
+[data-kind-filter='publication'] {
+  --kind: var(--k-publication);
 }
-[data-palette='magma'] {
-  --a1: #f58a7a;
-  --a2: #cf7fc0;
-  --a3: #fdd9a0;
+[data-kind='talk'],
+[data-kind-filter='talk'] {
+  --kind: var(--k-talk);
 }
-[data-palette='bone'] {
-  --a1: #ffffff;
-  --a2: #c4c9cf;
-  --a3: #ffffff;
+[data-kind='poster'],
+[data-kind-filter='poster'] {
+  --kind: var(--k-poster);
+}
+[data-kind='workshop'],
+[data-kind-filter='workshop'] {
+  --kind: var(--k-workshop);
+}
+[data-kind='software'],
+[data-kind-filter='software'] {
+  --kind: var(--k-software);
 }
 
 * {
@@ -64,6 +72,12 @@ body {
   font-size: clamp(15.5px, 0.35vw + 14.4px, 17.5px);
   font-weight: 300;
   line-height: 1.62;
+}
+/* On wide windows the type grows with the column, up to 20px. */
+@media (min-width: 1600px) {
+  body {
+    font-size: clamp(17.5px, 17.5px + (100vw - 1600px) * 0.0045, 20px);
+  }
 }
 h1,
 h2,
@@ -89,16 +103,16 @@ p {
 a {
   color: inherit;
   text-decoration: underline;
-  text-decoration-color: color-mix(in srgb, var(--a1) 70%, transparent);
+  text-decoration-color: var(--underline);
   text-decoration-thickness: 1px;
   text-underline-offset: 0.2em;
 }
 a:hover {
-  color: var(--a1);
-  text-decoration-color: var(--a1);
+  color: var(--accent);
+  text-decoration-color: var(--accent);
 }
 :focus-visible {
-  outline: 2px solid var(--a1);
+  outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
 strong {
@@ -128,7 +142,16 @@ hr {
   white-space: nowrap;
 }
 
-/* BACKGROUND NETWORK: one canvas behind every page. */
+/* BACKGROUND: two canvases behind every page, the ground texture and, over
+   it, the brain network. */
+#ground {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 0;
+  pointer-events: none;
+}
 #net {
   position: fixed;
   inset: 0;
@@ -136,12 +159,12 @@ hr {
   height: 100%;
   z-index: 0;
   pointer-events: none;
-  opacity: 0.5;
+  opacity: 0.42;
   transition: opacity 0.6s ease;
 }
 /* Stronger on the home page, quieter behind the denser pages. */
 [data-page='home'] #net {
-  opacity: 0.9;
+  opacity: 0.85;
 }
 
 /* BAR AND MENU */
@@ -163,10 +186,42 @@ hr {
   gap: 24px;
 }
 .wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 11px;
   font-family: var(--head);
   font-size: 1.28rem;
   text-decoration: none;
   white-space: nowrap;
+}
+/* THE LOGO: a coin with the drawn face on one side and the brain on the
+   other. It turns to its other side every few seconds: src/scripts/coin.js
+   counts the turns, and does the same to the icon in the browser's tab. */
+.coin {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  perspective: 220px;
+}
+.coin-turn {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(var(--flips, 0) * 180deg));
+  transition: transform 0.8s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.coin-side {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+.coin-back {
+  transform: rotateY(180deg);
 }
 .menu {
   display: flex;
@@ -189,7 +244,27 @@ hr {
 }
 .menu a[aria-current='page'] {
   color: #fff;
-  border-bottom-color: var(--a1);
+}
+/* The line under the current tab: one line for the whole menu, which slides
+   from tab to tab (the script in Base.astro places it). */
+.bar nav {
+  position: relative;
+}
+.menu-marker {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 2px;
+  background: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
+.menu-marker[data-placed] {
+  transition:
+    transform 0.38s cubic-bezier(0.3, 0.7, 0.2, 1),
+    width 0.38s cubic-bezier(0.3, 0.7, 0.2, 1),
+    opacity 0.2s ease;
 }
 .menu-toggle {
   display: none;
@@ -203,6 +278,51 @@ hr {
   cursor: pointer;
 }
 
+/* MOTION: changes are eased, never sudden. A page fades out when it is
+   left and in when it arrives; whatever comes into view (a tab's panel, a
+   row let through by a filter, a chip) fades in; colours under the pointer
+   change over a moment. All of it is switched off for visitors who ask for
+   reduced motion, at the end of this file. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+main,
+.foot {
+  animation: page-in 0.34s ease backwards;
+  transition: opacity 0.17s ease;
+}
+[data-leaving] main,
+[data-leaving] .foot {
+  opacity: 0;
+}
+.tab-panel,
+[data-research] [data-item],
+.chip,
+[data-none] {
+  animation: appear 0.3s ease backwards;
+}
+a,
+button,
+summary,
+.chip,
+.search,
+.direction,
+.tabs a {
+  transition:
+    color 0.16s ease,
+    border-color 0.16s ease,
+    background-color 0.16s ease,
+    text-decoration-color 0.16s ease;
+}
+
 /* PAGE FRAME */
 main {
   position: relative;
@@ -211,7 +331,7 @@ main {
   width: 100%;
   max-width: var(--wrap);
   margin: 0 auto;
-  padding: clamp(28px, 5vw, 64px) var(--pad) 72px;
+  padding: clamp(14px, 2.5vw, 32px) var(--pad) 72px;
 }
 .page-head {
   margin-bottom: clamp(22px, 3vw, 36px);
@@ -220,6 +340,16 @@ main {
 .page-head p {
   margin: 0.7em 0 0;
   color: var(--soft);
+}
+/* A head with a longer text may run wider; one right above a tool bar sits closer to it. */
+.page-head.wide {
+  max-width: 66em;
+}
+.page-head.close {
+  margin-bottom: 12px;
+}
+.page-head.close p {
+  margin-top: 0.35em;
 }
 .section {
   margin-top: clamp(44px, 6vw, 80px);
@@ -257,7 +387,7 @@ main {
   cursor: pointer;
 }
 .text-button:hover {
-  color: var(--a1);
+  color: var(--accent);
 }
 .foot {
   position: relative;
@@ -303,12 +433,60 @@ main {
   grid-area: say;
   max-width: 40em;
 }
+/* On wide windows the text moves to the right, and the middle is left to
+   the brain network behind the page. */
+@media (min-width: 1100px) {
+  .home {
+    grid-template-columns: clamp(240px, 21vw, 310px) minmax(0, 1fr) clamp(300px, 26vw, 28em);
+    grid-template-areas: 'who . say' 'brain . say';
+    column-gap: clamp(24px, 3vw, 48px);
+  }
+  .say h1 {
+    font-size: clamp(1.5rem, 0.9vw + 1rem, 2.05rem);
+    line-height: 1.24;
+  }
+  .say p {
+    font-size: 1em;
+  }
+  .say .routes {
+    flex-direction: column;
+    gap: 7px;
+  }
+}
+/* The portrait, the name and the caption are centred over the column; the
+   rest follows under a line, set left. */
+.who-head {
+  text-align: center;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+/* The portrait has no background of its own: in a thick white ring, with
+   waves rolling behind the head (src/scripts/waves.js) and the page showing
+   through between them. */
 .portrait {
-  display: block;
-  width: clamp(132px, 13vw, 196px);
-  height: auto;
+  position: relative;
+  box-sizing: border-box;
+  width: clamp(140px, 13.5vw, 204px);
+  aspect-ratio: 1;
   border-radius: 50%;
-  margin-bottom: 18px;
+  border: 6px solid #fff;
+  overflow: hidden;
+  margin: 0 auto 18px;
+}
+.portrait canvas,
+.direction-image canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.portrait img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 .who .name {
   font-family: var(--head);
@@ -321,7 +499,7 @@ main {
   font-style: italic;
   font-size: 1.02rem;
   color: var(--ink);
-  margin-bottom: 0.8em;
+  margin-bottom: 0;
 }
 .who p {
   margin: 0 0 0.55em;
@@ -336,10 +514,30 @@ main {
 .profile-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 14px;
+  gap: 6px 16px;
   margin-top: 14px;
   font-size: 0.9rem;
   font-weight: 400;
+}
+.profile-links a {
+  white-space: nowrap;
+}
+/* ICONS: small marks next to profile links, in the colour of the text. */
+.icon {
+  width: 1em;
+  height: 1em;
+  margin-right: 0.42em;
+  vertical-align: -0.13em;
+  flex: none;
+}
+.accounts .label .icon {
+  width: 0.92em;
+  height: 0.92em;
+  margin-right: 0.6em;
+  color: var(--accent);
+}
+.contact .icon {
+  color: var(--muted);
 }
 .brain img {
   display: block;
@@ -361,38 +559,84 @@ main {
   font-weight: 400;
 }
 
-/* DIRECTIONS: four areas of work, two by two. */
+/* SELECTED PUBLICATIONS: the list fades out before a new draw and in after it. */
+[data-selection] .items {
+  transition: opacity 0.32s ease;
+}
+[data-selection] .items[data-fading] {
+  opacity: 0;
+  transition-duration: 0.2s;
+}
+
+/* DIRECTIONS: four areas of work, each a card with an image as wide as the
+   card and the text under it; two by two, four in a row on wide windows. */
 .directions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
-  border-top: 1px solid var(--line);
-  border-left: 1px solid var(--line);
+  gap: clamp(14px, 1.8vw, 24px);
   margin-top: 18px;
 }
-.direction {
-  display: grid;
-  grid-template-columns: clamp(84px, 9vw, 128px) minmax(0, 1fr);
-  gap: clamp(14px, 2vw, 26px);
-  padding: clamp(16px, 2.2vw, 28px);
-  border-right: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 72%, transparent);
+@media (min-width: 1500px) {
+  .directions {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
-.direction svg {
-  width: 100%;
-  height: auto;
+.direction {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+}
+.direction:hover {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+}
+/* Behind a card's image roll the same waves as behind the portrait, blurred
+   so that the image stays clear. */
+.direction-image {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 3 / 2;
+  padding: 12px 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.direction-image canvas {
+  /* wider than the card, so that the blur does not thin out at its edges */
+  inset: -18px;
+  width: calc(100% + 36px);
+  height: calc(100% + 36px);
+  filter: blur(7px);
+}
+.direction-image img {
+  position: relative;
   display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+}
+.direction-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(14px, 1.8vw, 22px) clamp(16px, 2vw, 24px) clamp(16px, 2vw, 22px);
+}
+.direction-number {
+  font-family: var(--mono);
+  font-size: 0.84rem;
+  color: var(--accent);
+  margin-bottom: 4px;
 }
 .direction h3 {
-  margin-bottom: 0.45em;
+  margin-bottom: 0.5em;
 }
 .direction p {
-  margin: 0 0 0.6em;
+  margin: 0 0 0.9em;
   font-size: 0.95rem;
   color: var(--soft);
 }
 .direction .more {
+  margin-top: auto;
+  align-self: flex-start;
   font-size: 0.9rem;
   font-weight: 400;
 }
@@ -420,14 +664,7 @@ main {
   display: block;
 }
 .item-kind {
-  color: var(--a1);
-}
-.item-kind[data-kind='talk'],
-.item-kind[data-kind='workshop'] {
-  color: var(--a2);
-}
-.item-kind[data-kind='poster'] {
-  color: var(--a3);
+  color: var(--kind, var(--muted));
 }
 .item-title {
   font-family: var(--head);
@@ -456,10 +693,11 @@ main {
 }
 .item-tags a::before {
   content: '#';
-  opacity: 0.6;
+  color: var(--k-tag);
+  opacity: 0.85;
 }
 .item-tags a:hover {
-  color: var(--a1);
+  color: var(--k-tag);
 }
 
 /* RESEARCH: search, order and the filters in use stay in view on top; results
@@ -469,7 +707,7 @@ main {
   top: var(--bar-height);
   z-index: 5;
   margin: 0 calc(var(--pad) * -1);
-  padding: 12px var(--pad) 10px;
+  padding: 8px var(--pad) 8px;
   background: var(--bg);
   border-bottom: 1px solid var(--line);
 }
@@ -490,13 +728,13 @@ main {
 }
 .order::after {
   content: ' ↓';
-  color: var(--a1);
+  color: var(--accent);
 }
 .order[data-oldest-first]::after {
   content: ' ↑';
 }
 .order:hover {
-  border-color: var(--a1);
+  border-color: var(--accent);
   color: #fff;
 }
 .chosen {
@@ -504,7 +742,7 @@ main {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
-  margin-top: 10px;
+  margin-top: 8px;
   min-height: 1.9em;
 }
 .chosen:empty::before {
@@ -512,26 +750,32 @@ main {
   color: var(--muted);
   font-size: 0.9rem;
 }
+/* A chip takes the colour of what it stands for: its kind, the tag colour,
+   or no colour for search words. */
 .chip {
+  --chip: var(--kind, var(--soft));
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 2px 8px 2px 11px;
-  border: 1px solid var(--a1);
-  background: color-mix(in srgb, var(--a1) 14%, transparent);
+  border: 1px solid var(--chip);
+  background: color-mix(in srgb, var(--chip) 14%, transparent);
   color: #fff;
   font: inherit;
   font-size: 0.9rem;
   font-weight: 400;
   cursor: pointer;
 }
+.chip[data-tag] {
+  --chip: var(--k-tag);
+}
 .chip .x {
   font-size: 1.15em;
   line-height: 1;
-  color: var(--a1);
+  color: var(--chip);
 }
 .chip:hover {
-  background: color-mix(in srgb, var(--a1) 30%, transparent);
+  background: color-mix(in srgb, var(--chip) 30%, transparent);
 }
 .chip:hover .x {
   color: #fff;
@@ -547,7 +791,7 @@ main {
   padding: 0 14px;
 }
 .search:focus-within {
-  border-color: var(--a1);
+  border-color: var(--accent);
 }
 .search input {
   flex: 1;
@@ -557,8 +801,8 @@ main {
   outline: 0;
   color: var(--ink);
   font: inherit;
-  font-size: 1.05rem;
-  padding: 13px 0;
+  font-size: 1rem;
+  padding: 7px 0;
 }
 .search input::placeholder {
   color: var(--muted);
@@ -571,7 +815,7 @@ main {
 }
 .research {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(210px, 23vw, 270px);
+  grid-template-columns: minmax(0, 1fr) clamp(210px, 23vw, 300px);
   gap: clamp(26px, 4vw, 56px);
   margin-top: 22px;
   align-items: start;
@@ -579,8 +823,14 @@ main {
 .filters {
   position: sticky;
   top: calc(var(--bar-height) + var(--top-height, 110px) + 20px);
-  max-height: calc(100vh - var(--bar-height) - var(--top-height, 110px) - 40px);
+  /* The script on the Research page sets --room to the height left under the
+     box's top edge, so the whole list can be reached by scrolling the box
+     wherever the page is scrolled to. */
+  max-height: var(--room, calc(100vh - var(--bar-height) - var(--top-height, 110px) - 40px));
   overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
   border-left: 1px solid var(--line);
   padding-left: clamp(16px, 2vw, 26px);
   font-size: 0.92rem;
@@ -619,10 +869,29 @@ main {
 .filter:hover {
   color: #fff;
 }
+.filter > span:first-child {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* A dot in the colour of the kind; a ring for everything. */
+.filter[data-kind-filter] > span:first-child::before {
+  content: '';
+  display: inline-block;
+  width: 0.56em;
+  height: 0.56em;
+  margin-right: 0.55em;
+  border-radius: 50%;
+  border: 1px solid var(--kind, var(--muted));
+  background: var(--kind, transparent);
+}
 .filter[aria-pressed='true'] {
   color: #fff;
   font-weight: 500;
-  border-left-color: var(--a1);
+  border-left-color: var(--kind, var(--k-tag));
+}
+.filter[data-kind-filter='all'][aria-pressed='true'] {
+  border-left-color: var(--accent);
 }
 .filter .n {
   font-family: var(--mono);
@@ -679,9 +948,67 @@ main {
   color: var(--muted);
   margin-bottom: 10px;
 }
-.entry-meta {
-  margin: 14px 0 0;
+/* AUTHORS: the first and the last few, the site's owner where he stands,
+   and dots that open the whole list. */
+.authors {
+  margin: 12px 0 0;
   color: var(--soft);
+  font-size: 0.98rem;
+  line-height: 1.55;
+}
+.authors .self {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.22em;
+}
+.authors button {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+.authors button:hover {
+  color: #fff;
+}
+.authors .count {
+  color: var(--muted);
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+.authors-all {
+  animation: appear 0.3s ease backwards;
+}
+/* Where the work appeared, with the way to the work itself in front of it:
+   a button, so that it is not missed. */
+.entry-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 16px 0 0;
+  color: var(--soft);
+}
+.work-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.34em 0.95em 0.36em 0.8em;
+  border: 1.5px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.work-link:hover,
+.work-link:focus-visible {
+  background: var(--accent);
+  color: #10181c;
+}
+.work-link .icon {
+  margin-right: 0.5em;
 }
 .entry-body {
   margin-top: 28px;
@@ -739,18 +1066,18 @@ main {
 .about-nav ul a[aria-current='true'] {
   color: #fff;
   font-weight: 500;
-  border-left-color: var(--a1);
+  border-left-color: var(--accent);
 }
 .download {
   display: inline-block;
   padding: 8px 16px;
-  border: 1px solid var(--a1);
+  border: 1px solid var(--accent);
   color: var(--ink);
   font-weight: 400;
   text-decoration: none;
 }
 .download:hover {
-  background: var(--a1);
+  background: var(--accent);
   color: #14171a;
 }
 .fold {
@@ -784,7 +1111,7 @@ main {
   content: '−';
 }
 .fold summary:hover {
-  color: var(--a1);
+  color: var(--accent);
 }
 .fold summary .n {
   margin-left: auto;
@@ -892,7 +1219,7 @@ main {
 }
 .tabs a[aria-selected='true'] {
   color: #fff;
-  border-bottom-color: var(--a1);
+  border-bottom-color: var(--accent);
 }
 .tabs .n {
   font-family: var(--mono);
@@ -916,6 +1243,10 @@ main {
   margin: 16px 0 14px;
   color: var(--muted);
 }
+.rows .terms {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
 .tab-panel .rows > li {
   grid-template-columns: minmax(10em, 17em) minmax(0, 1fr);
 }
@@ -930,11 +1261,23 @@ main {
   padding: 0;
 }
 .circles li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
   padding: 4px 14px;
-  border: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--c, var(--line)) 55%, var(--line));
   background: color-mix(in srgb, var(--bg) 72%, transparent);
   font-family: var(--head);
   font-size: 1.08rem;
+  color: color-mix(in srgb, var(--c, var(--ink)) 55%, var(--ink));
+}
+.circles li::before {
+  content: '';
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: var(--c, var(--muted));
+  flex: none;
 }
 .disclaimer {
   max-width: 44em;
@@ -976,42 +1319,15 @@ main {
   cursor: pointer;
 }
 .plain-button:hover {
-  border-color: var(--a1);
+  border-color: var(--accent);
 }
 
-/* DESIGN OPTIONS: shown while developing only. */
-.options {
-  position: fixed;
-  left: 12px;
-  bottom: 12px;
-  z-index: 30;
-  padding: 6px 8px;
-  background: #000;
-  border: 1px solid #3a3f46;
-  font-family: var(--mono);
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-.options div {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  align-items: center;
-}
-.options span {
-  min-width: 4.4em;
-}
-.options button {
-  background: none;
-  border: 1px solid transparent;
-  color: var(--soft);
-  font: inherit;
-  padding: 2px 7px;
-  cursor: pointer;
-}
-.options button[aria-pressed='true'] {
-  border-color: var(--a1);
-  color: #fff;
+/* TURNING THE BACKGROUND: while a drag turns the brain, the pointer shows
+   it and the page's text is not selected. */
+[data-turning] {
+  cursor: grabbing;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 /* TABLET AND PHONE */
@@ -1041,7 +1357,10 @@ main {
     gap: 7px;
   }
   .filter[aria-pressed='true'] {
-    border-color: var(--a1);
+    border-color: var(--kind, var(--k-tag));
+  }
+  .filter[data-kind-filter='all'][aria-pressed='true'] {
+    border-color: var(--accent);
   }
   .about {
     grid-template-columns: 1fr;
@@ -1080,26 +1399,34 @@ main {
   }
   .menu a[aria-current='page'] {
     border-bottom-color: #1c1f23;
-    color: var(--a1);
+    color: var(--accent);
+  }
+  .menu-marker {
+    display: none;
   }
   .home {
     grid-template-columns: 1fr;
     grid-template-areas: 'who' 'say' 'brain';
     grid-template-rows: auto;
   }
-  .who {
+  .who-head {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     column-gap: 18px;
-    align-items: center;
+    text-align: left;
   }
   .portrait {
     width: 104px;
     margin: 0;
-    grid-row: span 5;
+    grid-row: span 2;
+    border-width: 4px;
   }
-  .who .profile-links {
-    grid-column: 1 / -1;
+  .coin {
+    width: 30px;
+    height: 30px;
+  }
+  .who .name {
+    align-self: end;
   }
   .brain {
     max-width: 340px;
@@ -1132,8 +1459,14 @@ main {
     grid-template-columns: 1fr;
   }
 }
-@media (max-width: 440px) {
-  .direction {
-    grid-template-columns: 64px minmax(0, 1fr);
+
+/* REDUCED MOTION: no fades, slides or eased changes. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    transition-duration: 0.01ms !important;
   }
 }

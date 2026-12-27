@@ -8,11 +8,14 @@ const address = (href: string) => (href.startsWith('/') ? link(href) : href);
 
 <Base
   title="Resources"
-  description="Resources developed for the community by Sina Mansour L.: open software, data and pretrained models, and educational material."
+  description="Resources developed for the community by Sina Mansour L.: software, data and pretrained models, and educational material."
 >
   <div class="page-head">
     <h1>Resources</h1>
-    <p>Software, data and educational material developed for the community, free to use and build on.</p>
+    <p>
+      Software, data and educational material developed for the community. Most of it is free and open source;
+      the terms differ from one item to the next, and each entry links to its own.
+    </p>
   </div>
 
   <div data-tabs>
@@ -36,7 +39,15 @@ const address = (href: string) => (href.startsWith('/') ? link(href) : href);
       resources.map((group) => (
         <section class="tab-panel" id={group.id} role="tabpanel" aria-labelledby={`tab-${group.id}`}>
           <h2 class="tab-title">{group.title}</h2>
-          <p class="tab-intro">{group.intro}</p>
+          <p class="tab-intro">
+            {group.intro}
+            {group.ask && (
+              <>
+                {' '}
+                <a href={link('/online/#contact')}>Get in touch</a> to ask about the most recent versions.
+              </>
+            )}
+          </p>
           <ul class="rows">
             {group.entries.map((entry) => (
               <li>
@@ -46,6 +57,7 @@ const address = (href: string) => (href.startsWith('/') ? link(href) : href);
                 </div>
                 <div>
                   <p>{entry.text}</p>
+                  {entry.terms && <p class="terms">{entry.terms}</p>}
                   <p class="row-links">
                     {entry.links.map((item) => (
                       <a href={address(item.href)}>{item.label}</a>

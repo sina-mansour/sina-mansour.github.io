@@ -1,30 +1,36 @@
 import { getCollection } from 'astro:content';
-import { tags as tagList, tagById, type Tag } from '../data/tags';
+import { tagsOf, type Tag } from '../data/tags';
+import { resources } from '../data/resources';
 
-// ITEMS: publications, talks, posters and workshops as one list, newest
-// first, each with its address, kind and tags. A workshop is a talk of an
-// educational kind, so it counts as a talk too: it carries both kinds.
+// ITEMS: publications, talks, posters, workshops and software as one list,
+// newest first, each with its address, kind and tags. A workshop is a talk
+// of an educational kind, so it counts as a talk too: it carries both kinds.
 // Workshops come from two places: talks whose `type` is Workshop, and
-// teaching entries whose `type` is Workshop or Hackathon.
+// teaching entries whose `type` is Workshop or Hackathon. Software comes
+// from the Resources tab's list (src/data/resources.ts) and has no page of
+// its own: its row leads to that tab.
 
-export type Kind = 'publication' | 'talk' | 'poster' | 'workshop';
+export type Kind = 'publication' | 'talk' | 'poster' | 'workshop' | 'software';
 
 export const kindLabels: Record<Kind, { one: string; many: string }> = {
   publication: { one: 'Publication', many: 'Publications' },
   talk: { one: 'Talk', many: 'Talks' },
   poster: { one: 'Poster', many: 'Posters' },
   workshop: { one: 'Workshop', many: 'Workshops' },
+  software: { one: 'Software', many: 'Software' },
 };
 
 export interface Item {
   id: string;
-  collection: 'publications' | 'talks' | 'teaching';
+  collection: 'publications' | 'talks' | 'teaching' | 'resources';
   kind: Kind;
   kinds: Kind[];
   href: string;
   title: string;
   date: Date;
   year: number;
+  // What to show for the date when only the year is known.
+  when?: string;
   venue: string;
   location?: string;
   excerpt?: string;
@@ -34,7 +40,8 @@ export interface Item {
   text: string;
   authorship?: Authorship;
   weight: number;
-  entry: any;
+  // The Markdown entry behind the item; software has none.
+  entry?: any;
 }
 
 // AUTHORSHIP: where the site's author stands in a publication's author list,
@@ -141,13 +148,6 @@ export function fullDate(date: Date): string {
   return `${date.getUTCDate()} ${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
 }
 
-function tagsFor(data: { tags?: string[] }, text: string): Tag[] {
-  if (data.tags && data.tags.length) {
-    return data.tags.map((id) => tagById.get(id)).filter((tag): tag is Tag => Boolean(tag));
-  }
-  return tagList.filter((tag) => tag.pattern.test(text));
-}
-
 function kindOf(type: string | undefined): Kind {
   const lowered = (type || '').toLowerCase();
   if (lowered === 'poster') return 'poster';
@@ -178,7 +178,7 @@ export async function allItems(): Promise<Item[]> {
       excerpt: plain(entry.data.excerpt),
       paperurl: entry.data.paperurl,
       citation: entry.data.citation,
-      tags: tagsFor(entry.data, `${plain(entry.data.title)} ${plain(entry.data.excerpt)}`),
+      tags: tagsOf(`/publication/${entry.id}`),
       text,
       authorship: authorshipOf(entry.data),
       weight: selectionWeight(entry.data.date, authorshipOf(entry.data)),
@@ -199,7 +199,7 @@ export async function allItems(): Promise<Item[]> {
       year: entry.data.date.getUTCFullYear(),
       venue: plain(entry.data.venue),
       location: entry.data.location,
-      tags: tagsFor(entry.data, text),
+      tags: tagsOf(`/talks/${entry.id}`),
       text,
       weight: 0,
       entry,
@@ -219,10 +219,28 @@ export async function allItems(): Promise<Item[]> {
       year: entry.data.date.getUTCFullYear(),
       venue: plain(entry.data.venue),
       location: entry.data.location,
-      tags: tagsFor(entry.data, text),
+      tags: tagsOf(`/teaching/${entry.id}`),
       text,
       weight: 0,
       entry,
+    });
+  }
+  for (const resource of resources.find((group) => group.id === 'software')?.entries || []) {
+    items.push({
+      id: resource.id,
+      collection: 'resources',
+      kind: 'software',
+      kinds: ['software'],
+      href: '/resources/#software',
+      title: resource.name,
+      // Only the year is known: the item is placed at the end of its year.
+      date: new Date(Date.UTC(resource.year, 11, 31)),
+      year: resource.year,
+      when: String(resource.year),
+      venue: resource.text,
+      tags: tagsOf(`/software/${resource.id}`),
+      text: `${resource.name} ${resource.text}`,
+      weight: 0,
     });
   }
   items.sort((a, b) => b.date.getTime() - a.date.getTime() || a.title.localeCompare(b.title));

@@ -15,4 +15,5 @@ vendor/
 # the redesigned site (Astro): installed packages, build output, caches
 node_modules/
 dist/
+dist-proxy/
 .astro/
