@@ -90,23 +90,6 @@ const SETTINGS = {
   // areas whose arc is dashed, the border being less sharp than the others
   // (the stretch on the outline of the hourglass stays whole)
   dashed: { close: [5, 5] },
-  // THE GLASS: the hourglass looks made of glass, lit from the upper left.
-  // Lengths are pixels on a map whose unit is 220 pixels, and follow its size.
-  glass: {
-    light: [-0.55, -0.83], // where the light comes from
-    wall: 5, // how thick the glass is: its outer face lies this far outside the areas' outline
-    wallAlpha: 0.055,
-    shadow: { colour: 'rgba(0, 0, 0, 0.5)', blur: 20, dx: 7, dy: 12 }, // cast on the page
-    inside: 'rgba(12, 14, 17, 0.2)', // the page seen through the glass is a little darker
-    body: [0.075, 0.1], // the sheen across each half: light towards the lamp, dark away from it
-    glow: { colour: 'rgba(255, 255, 255, 0.42)', blur: 9, dx: 4, dy: 6 }, // inside the edge that faces the light
-    shade: { colour: 'rgba(0, 0, 0, 0.5)', blur: 12, dx: -5, dy: -7 }, // and inside the edge away from it
-    rim: { width: 1.4, alpha: [0.85, 0.1, 0.34] }, // the outer edge: bright, nearly gone, then lit again from behind
-    // the lamp mirrored in the glass: a streak inside the edge that faces it, on the round of each half
-    // (`parts` are stretches of that edge; each is widest in its middle and runs out to a point)
-    streak: { facing: 0.72, round: 0.45, inset: 15, width: 7, alpha: 0.17, blur: 2.5, parts: [[0.03, 0.7], [0.77, 0.95]] },
-    join: 34, // two names nearer than this on the outline: the bright edge is left out between them too
-  },
   // people who match the search or the interests chosen are ringed, the others fade
   lit: { ring: '#ffffff', width: 1.4, away: 2.4, others: 0.24, links: 0.35 },
 };
@@ -157,17 +140,6 @@ export function startPeople(root) {
   // under the nodes', drawn at the screen's plain resolution, and the three
   // take turns, one a frame. The nodes and what the pointer lights up are
   // drawn every frame, at the screen's full resolution.
-  // Under everything, the shadow of the glass; over everything, its sheen.
-  const underLayer = document.createElement('canvas');
-  underLayer.className = 'people-links';
-  underLayer.setAttribute('aria-hidden', 'true');
-  root.insertBefore(underLayer, canvas);
-  const underPen = underLayer.getContext('2d');
-  const glassLayer = document.createElement('canvas');
-  glassLayer.className = 'people-links people-glass';
-  glassLayer.setAttribute('aria-hidden', 'true');
-  canvas.after(glassLayer);
-  const glassPen = glassLayer.getContext('2d');
   const linkLayers = SETTINGS.kinds.map(() => {
     const layer = document.createElement('canvas');
     layer.className = 'people-links';
@@ -244,9 +216,6 @@ export function startPeople(root) {
   let originY = 0;
   let grow = 1; // how much larger than to scale the nodes are drawn
   let narrow = false;
-  // the glass, for now to be tried on the page: on, unless the address says ?glass=off
-  let glass = new URLSearchParams(window.location.search).get('glass') !== 'off';
-  let nameGaps = []; // where the names stand on the outline: the glass's edge is opened there too
   let edge = SETTINGS.edge;
   let lit = null; // which nodes are lit, while something is searched for or an interest chosen
   let ratio = 1;
@@ -318,11 +287,9 @@ export function startPeople(root) {
       layer.canvas.style.height = `${height}px`;
       layer.stale = true;
     }
-    for (const layer of [frameLayer, underLayer, glassLayer]) {
-      layer.width = canvas.width;
-      layer.height = canvas.height;
-      layer.style.height = `${height}px`;
-    }
+    frameLayer.width = canvas.width;
+    frameLayer.height = canvas.height;
+    frameLayer.style.height = `${height}px`;
     root.toggleAttribute('data-narrow', narrow);
     // the list of interests beside the map is as tall as the map
     root.parentElement?.style.setProperty('--people-high', `${height}px`);
@@ -409,7 +376,6 @@ export function startPeople(root) {
     const start = Math.max(Math.min(10, (whole - total) / 2), Math.min(whole - total - Math.min(10, (whole - total) / 2), middle - total / 2));
     // open the line
     const gap = stretch(path, lengths, Math.max(0, start - 7), Math.min(whole, start + total + 7));
-    nameGaps.push({ points: gap, high: small });
     pen.globalCompositeOperation = 'destination-out';
     pen.strokeStyle = '#000';
     pen.setLineDash([]);
@@ -471,190 +437,7 @@ export function startPeople(root) {
     }
     pen.setLineDash([]);
     pen.globalAlpha = 1;
-    nameGaps = [];
     for (const group of groups) borderName(pen, group);
-    drawGlass();
-  }
-
-  // The outline of one half of the hourglass on the screen, moved outwards by `out` pixels.
-  function lobe(side, out = 0) {
-    const points = layout.shape.outline[side].map(([x, y]) => toScreen(x, y));
-    if (!out) return points;
-    return points.map(([x, y], at) => {
-      const [ax, ay] = points[Math.max(0, at - 1)];
-      const [bx, by] = points[Math.min(points.length - 1, at + 1)];
-      const long = Math.hypot(bx - ax, by - ay) || 1;
-      return [x + (side * (by - ay) * out) / long, y - (side * (bx - ax) * out) / long];
-    });
-  }
-
-  // THE GLASS, drawn once for each size of the map: under the links its
-  // shadow on the page and the darker inside; over the nodes the sheen.
-  function drawGlass() {
-    for (const pen of [underPen, glassPen]) {
-      pen.setTransform(ratio, 0, 0, ratio, 0, 0);
-      pen.clearRect(0, 0, width, height);
-    }
-    if (!glass) return;
-    const G = SETTINGS.glass;
-    const k = Math.max(0.55, radius / 220);
-    const [lx, ly] = G.light;
-    // A soft light or shadow in the form of a path: the path itself is
-    // drawn far off the canvas, and only what it casts falls on it.
-    const far = 6000;
-    const cast = (pen, path, { colour, blur, dx, dy }, wide) => {
-      pen.save();
-      pen.shadowColor = colour;
-      pen.shadowBlur = blur * k * ratio;
-      pen.shadowOffsetX = (far + dx * k) * ratio;
-      pen.shadowOffsetY = dy * k * ratio;
-      pen.translate(-far, 0);
-      trace(pen, path);
-      pen.closePath();
-      pen.fillStyle = pen.strokeStyle = '#000';
-      pen.lineWidth = wide || 1;
-      if (wide) pen.stroke();
-      else pen.fill();
-      pen.restore();
-    };
-    for (const side of [-1, 1]) {
-      const inner = lobe(side);
-      const outer = lobe(side, G.wall * k);
-      const xs = outer.map((point) => point[0]);
-      const ys = outer.map((point) => point[1]);
-      const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-      // a line across the half, from where the light comes to where it goes
-      const across = () => {
-        const [cx, cy] = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
-        const reach = (Math.abs(lx) * (box[2] - box[0]) + Math.abs(ly) * (box[3] - box[1])) / 2;
-        return [cx + lx * reach, cy + ly * reach, cx - lx * reach, cy - ly * reach];
-      };
-
-      // UNDER: the shadow on the page, not inside the glass, which is only a little darker
-      cast(underPen, outer, G.shadow);
-      underPen.save();
-      trace(underPen, outer);
-      underPen.closePath();
-      underPen.globalCompositeOperation = 'destination-out';
-      underPen.fill();
-      underPen.globalCompositeOperation = 'source-over';
-      underPen.fillStyle = G.inside;
-      underPen.fill();
-      underPen.restore();
-
-      // OVER: the thickness of the glass,
-      const pen = glassPen;
-      pen.save();
-      trace(pen, outer);
-      pen.closePath();
-      inner.forEach(([x, y], at) => (at ? pen.lineTo(x, y) : pen.moveTo(x, y)));
-      pen.closePath();
-      pen.fillStyle = `rgba(255, 255, 255, ${G.wallAlpha})`;
-      pen.fill('evenodd');
-      pen.restore();
-      // the sheen across it,
-      pen.save();
-      trace(pen, outer);
-      pen.closePath();
-      pen.clip();
-      const sheen = pen.createLinearGradient(...across());
-      sheen.addColorStop(0, `rgba(255, 255, 255, ${G.body[0]})`);
-      sheen.addColorStop(0.45, 'rgba(255, 255, 255, 0)');
-      sheen.addColorStop(0.55, 'rgba(0, 0, 0, 0)');
-      sheen.addColorStop(1, `rgba(0, 0, 0, ${G.body[1]})`);
-      pen.fillStyle = sheen;
-      pen.fillRect(box[0], box[1], box[2] - box[0], box[3] - box[1]);
-      pen.restore();
-      // light inside the edge that faces the lamp, shade inside the one away from it,
-      pen.save();
-      trace(pen, inner);
-      pen.closePath();
-      pen.clip();
-      cast(pen, inner, G.glow, 3 * k);
-      cast(pen, inner, G.shade, 3 * k);
-      pen.restore();
-      // the lamp mirrored in the glass: slivers of light along the edge that faces it, a little inside,
-      const near = lobe(side, -G.streak.inset * k);
-      const deep = lobe(side, -(G.streak.inset + G.streak.width) * k);
-      const facing = [];
-      const longest = Math.max(...inner.map(([x, y]) => Math.hypot(x - originX, y - originY)));
-      inner.forEach(([x, y], at) => {
-        const [ax, ay] = inner[Math.max(0, at - 1)];
-        const [bx, by] = inner[Math.min(inner.length - 1, at + 1)];
-        const long = Math.hypot(bx - ax, by - ay) || 1;
-        const faces = ((side * (by - ay)) / long) * lx - ((side * (bx - ax)) / long) * ly > G.streak.facing;
-        if (faces && Math.hypot(x - originX, y - originY) > G.streak.round * longest) facing.push(at);
-      });
-      if (facing.length > 8) {
-        const lengths = lengthsOf(facing.map((at) => near[at]));
-        const whole = lengths[lengths.length - 1];
-        pen.save();
-        pen.fillStyle = pen.shadowColor = `rgba(255, 255, 255, ${G.streak.alpha})`;
-        pen.shadowBlur = G.streak.blur * k * ratio;
-        for (const [from, to] of G.streak.parts) {
-          const part = facing.filter((at, order) => lengths[order] >= from * whole && lengths[order] <= to * whole);
-          if (part.length < 3) continue;
-          const back = part.map((at, order) => {
-            const wide = Math.sin((Math.PI * order) / (part.length - 1)) ** 0.8;
-            return [near[at][0] + (deep[at][0] - near[at][0]) * wide, near[at][1] + (deep[at][1] - near[at][1]) * wide];
-          });
-          trace(pen, [...part.map((at) => near[at]), ...back.reverse()]);
-          pen.closePath();
-          pen.fill();
-        }
-        pen.restore();
-      }
-      // and the outer edge: bright towards the lamp, nearly gone, then lit again from behind.
-      pen.save();
-      const edge_ = pen.createLinearGradient(...across());
-      edge_.addColorStop(0, `rgba(255, 255, 255, ${G.rim.alpha[0]})`);
-      edge_.addColorStop(0.55, `rgba(255, 255, 255, ${G.rim.alpha[1]})`);
-      edge_.addColorStop(1, `rgba(255, 255, 255, ${G.rim.alpha[2]})`);
-      trace(pen, outer);
-      pen.closePath();
-      pen.lineJoin = 'round';
-      pen.lineWidth = G.rim.width * k;
-      pen.strokeStyle = edge_;
-      pen.stroke();
-      pen.restore();
-    }
-    // the names stand on the outline: the bright edge of the glass, just
-    // outside it, is opened there, as the lines are
-    glassPen.save();
-    glassPen.globalCompositeOperation = 'destination-out';
-    glassPen.lineCap = 'butt';
-    glassPen.lineWidth = G.rim.width * k + 3;
-    const opened = nameGaps.map((gap) => {
-      const points = gap.points;
-      const middle = points[Math.floor(points.length / 2)];
-      const [cx, cy] = toScreen(...layout.shape.middle[middle[0] < originX ? -1 : 1]);
-      return points.map(([x, y], at) => {
-        const [ax, ay] = points[Math.max(0, at - 1)];
-        const [bx, by] = points[Math.min(points.length - 1, at + 1)];
-        const long = Math.hypot(bx - ax, by - ay) || 1;
-        let [nx, ny] = [(by - ay) / long, -(bx - ax) / long];
-        if (nx * (x - cx) + ny * (y - cy) < 0) [nx, ny] = [-nx, -ny];
-        return [x + nx * G.wall * k, y + ny * G.wall * k];
-      });
-    });
-    opened.forEach((points, at) => {
-      trace(glassPen, points);
-      glassPen.stroke();
-      // a short piece of the edge left between two names would be a stray dash
-      for (const other of opened.slice(at + 1)) {
-        for (const [a, b] of [
-          [points[0], other[other.length - 1]],
-          [points[points.length - 1], other[0]],
-          [points[0], other[0]],
-          [points[points.length - 1], other[other.length - 1]],
-        ]) {
-          if (Math.hypot(a[0] - b[0], a[1] - b[1]) > G.join * k) continue;
-          trace(glassPen, [a, b]);
-          glassPen.stroke();
-        }
-      }
-    });
-    glassPen.restore();
   }
 
   // How thick a link of width w (1 to 3) is drawn, in pixels, and how opaque.
@@ -1113,18 +896,6 @@ export function startPeople(root) {
   });
   if (input?.value) light();
 
-  // THE GLASS, for now to be tried on the page
-  const trial = document.querySelector('[data-people-glass]');
-  const markGlass = () => trial?.querySelectorAll('[data-glass]').forEach((button) => button.setAttribute('aria-pressed', String((button.dataset.glass === 'on') === glass)));
-  trial?.addEventListener('click', (event) => {
-    const button = event.target instanceof Element && event.target.closest('[data-glass]');
-    if (!button || !root.isConnected) return;
-    glass = button.dataset.glass === 'on';
-    markGlass();
-    drawGlass();
-  });
-  markGlass();
-
   // START
   resize();
   draw();
@@ -1168,7 +939,7 @@ export function startPeople(root) {
       pulses: () => pulses,
       active: () => active,
       spent,
-      state: () => ({ hovered, selected, narrow, radius, width, height, running, press, grow, aspect, glass, lit: lit ? lit.reduce((sum, value) => sum + value, 0) : null }),
+      state: () => ({ hovered, selected, narrow, radius, width, height, running, press, grow, aspect, lit: lit ? lit.reduce((sum, value) => sum + value, 0) : null }),
     };
   }
 }

@@ -1335,10 +1335,6 @@ main {
   top: 0;
   pointer-events: none;
 }
-/* The sheen of the glass lies over the nodes. */
-.people .people-glass {
-  z-index: 1;
-}
 /* The name of the node under the pointer. */
 .people-name {
   position: absolute;
@@ -1609,29 +1605,6 @@ main {
   .people-interests .filter[aria-pressed='true'] {
     border-color: #fff;
   }
-}
-/* For now, under the map: something to try, on or off. */
-.people-try {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  margin: -12px 0 22px;
-  color: var(--muted);
-  font-size: 0.9rem;
-}
-.people-try button {
-  padding: 2px 11px;
-  border: 1px solid var(--line);
-  background: none;
-  color: var(--soft);
-  font: inherit;
-  cursor: pointer;
-}
-.people-try button:hover,
-.people-try button[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--ink);
 }
 /* The same people as plain names, which choose a node as a press on it does. */
 .people-list {
