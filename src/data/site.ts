@@ -58,6 +58,13 @@ export const profiles = [
   { name: 'X', handle: '@Sina_Mansour_L', href: 'https://x.com/Sina_Mansour_L', icon: 'x', home: true },
   { name: 'LinkedIn', handle: '', href: '', icon: 'profile', home: false },
   {
+    name: 'NUS',
+    handle: 'National University of Singapore public academic profile (NUS Discovery page)',
+    href: 'https://discovery.nus.edu.sg/24587-sina-mansour-lakouraj',
+    icon: 'profile',
+    home: false,
+  },
+  {
     name: 'Unimelb',
     handle: 'University of Melbourne public academic profile (Find an Expert page)',
     href: 'https://findanexpert.unimelb.edu.au/profile/887017',
