@@ -5,14 +5,17 @@ import { icons } from '../../data/icons';
 import { listedProfiles } from '../../data/site';
 import network from '../../data/network.json';
 import { link } from '../../lib/paths';
-import { createLayout, settle } from '../../scripts/peoplenet-layout.js';
+import { SHAPES, arrange } from '../../scripts/peoplenet-layout.js';
 
 const scholar = listedProfiles.find((profile) => profile.name === 'Google Scholar');
 const orcid = listedProfiles.find((profile) => profile.name === 'ORCID');
 
-// WHERE THE NODES REST: found here, once, so that the page opens with every
-// node in its place (see src/scripts/peoplenet-layout.js).
-const start = settle(createLayout(network));
+// WHERE THE NODES STAND: found here, once, so that the page opens with every
+// node in its place (see src/scripts/peoplenet-layout.js). For now in each of
+// the forms the map can take, between which the page lets one choose; when
+// one is chosen the others go, and the chooser with them.
+const SHAPE_NAMES: Record<string, string> = { circles: 'Circles', squircles: 'Rounded squares', cones: 'Cones', drops: 'Drops' };
+const homes = Object.fromEntries(SHAPES.map((name: string) => [name, arrange(network, name)]));
 
 // THE CARDS: what is shown of a person when their node is chosen. All of it
 // comes from src/data/network.json, which a script of the site's private
@@ -74,7 +77,8 @@ const data = {
   groups: network.groups,
   nodes,
   links: network.links,
-  start,
+  shape: SHAPES[0],
+  homes,
   icons: Object.fromEntries(used.map((name) => [name, icons[name]])),
 };
 const colours: Record<string, string> = {
@@ -106,6 +110,17 @@ const listed = network.groups
     </p>
   </div>
 
+  <p class="people-shapes" data-people-shapes>
+    <span>Form of the map (to choose one):</span>
+    {
+      SHAPES.map((name: string) => (
+        <button type="button" data-shape={name} aria-pressed={name === SHAPES[0] ? 'true' : 'false'}>
+          {SHAPE_NAMES[name]}
+        </button>
+      ))
+    }
+  </p>
+
   <section class="people" data-people data-no-net aria-label="A map of the people">
     <div class="people-card-slot"><aside class="people-card" aria-live="polite" hidden></aside></div>
     <canvas aria-hidden="true"></canvas>
@@ -115,13 +130,11 @@ const listed = network.groups
 
   <ul class="people-legend" aria-label="What the lines mean">
     <li><svg viewBox="0 0 34 6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" /></svg>wrote together</li>
-    <li>
-      <svg viewBox="0 0 34 6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" stroke-dasharray="6 4" /></svg>cited in my
-      publications
+    <li class="cited">
+      <svg viewBox="0 0 34 6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" /></svg>cited in my publications
     </li>
-    <li>
-      <svg viewBox="0 0 34 6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" stroke-dasharray="1.5 3.5" /></svg>shared
-      interests
+    <li class="concepts">
+      <svg viewBox="0 0 34 6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" /></svg>shared interests
     </li>
     <li class="hint">Choose a node to read about a person; press and hold to draw the nodes near.</li>
   </ul>

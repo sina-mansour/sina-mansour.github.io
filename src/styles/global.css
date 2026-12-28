@@ -1525,12 +1525,44 @@ main {
   width: 34px;
   height: 6px;
   flex: none;
-  stroke: var(--soft);
-  stroke-width: 1.6;
+  stroke: #e9e8e3;
+  stroke-width: 2;
+}
+.people-legend .cited svg {
+  stroke: #b69bff;
+}
+.people-legend .concepts svg {
+  stroke: #ff8fbf;
 }
 .people-legend .hint {
   margin-left: auto;
   color: var(--muted);
+}
+/* For now, over the map: the forms it can take, to choose one. */
+.people-shapes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.people-shapes span {
+  margin-right: 6px;
+}
+.people-shapes button {
+  padding: 3px 12px;
+  border: 1px solid var(--line);
+  background: none;
+  color: var(--soft);
+  font: inherit;
+  cursor: pointer;
+}
+.people-shapes button:hover,
+.people-shapes button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--ink);
 }
 /* The same people as plain names, which choose a node as a press on it does. */
 .people-list {
