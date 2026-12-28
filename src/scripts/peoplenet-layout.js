@@ -1,19 +1,24 @@
 // PEOPLE NETWORK: WHERE THE NODES ARE
 //
 // The Network page shows people in five areas that all meet in one point,
-// where the site's owner stands. On the left three areas lie inside one
-// another: close collaborators nearest the point, co-authors around them, the
-// research community around those. On the right two: contemporaries, and the
-// giants of the past around them. This file holds the areas and the places of
-// the nodes, without any drawing.
+// where the site's owner stands. On the left two areas lie inside one
+// another: contemporaries nearest the point, and the giants of the past
+// around them. On the right three: close collaborators nearest the point,
+// co-authors around them, the research community around those. So time runs
+// from left to right. This file holds the areas and the places of the nodes,
+// without any drawing.
 //
-// THE AREAS can take one of two forms (SHAPES below): circles through the
-// meeting point, or the two halves of an hourglass, cut by arcs. Whatever
-// the form, an area is described from the meeting point: for every
-// direction, how far from the point it begins and how far it ends. That is
-// all the rest of the file needs to know, so the forms can be exchanged
-// freely. The two sides are equally large; within a side every area has
-// room in proportion to the people in it.
+// THE AREAS are the two halves of an hourglass lying on its side, like the
+// sign for infinity, each half cut by arcs. An area is described from the
+// meeting point: for every direction, how far from the point it begins and
+// how far it ends. That is all the rest of the file needs to know. The two
+// sides are equally large; within a side every area has room in proportion
+// to the people in it.
+//
+// The hourglass can be made taller or flatter, to fill the room the page
+// has for it: the whole figure, arcs and all, is drawn out in height. The
+// places are found afresh for each such form (ASPECTS), so that the people
+// stand evenly however tall it is.
 //
 // THE PLACES. Every area is first covered evenly with as many places as it
 // has people. Then the people are given the places, so that those who are
@@ -29,17 +34,21 @@
 // another along; a held press draws the nodes near. No node leaves its area.
 //
 // Lengths: each side as a whole has the area of a circle of radius 1,
-// whatever the form; the meeting point is the origin, the left side lies on
-// the negative x axis.
+// however tall the hourglass; the meeting point is the origin, the left
+// side lies on the negative x axis.
 
-export const SHAPES = ['circles', 'hourglass'];
+// How many times as wide as tall the map can be: the page takes the one
+// nearest to the room it has. It is never taller for its width than the
+// last: drawn out further, the hourglass no longer looks like one.
+export const ASPECTS = [2.9, 2.4, 2, 1.65, 1.35];
 
 export const SETTINGS = {
   unit: 1 / 150, // radius of the owner's node; every other node is 1.5 to 3 of these
   least: 0.1, // an area is never smaller than this share of its side
-  // the hourglass: each half opens from the meeting point by this much to
-  // either side of the axis, in radians (a quarter turn in all would be the
-  // sign for infinity; a little more makes it less flat),
+  // the hourglass, before it is made taller or flatter: each half opens
+  // from the meeting point by this much to either side of the axis, in
+  // radians (a quarter turn in all would be the sign for infinity; a little
+  // more makes it less flat),
   opens: 0.9,
   full: 0.5, // and is the fuller towards its far end the smaller this is
   // the places
@@ -76,12 +85,13 @@ export const SETTINGS = {
   fastest: 1.2, // units per second
 };
 
+// from the meeting point outwards, on each side
 const GROUPS = [
-  { id: 'close', side: -1 },
-  { id: 'coauthor', side: -1 },
-  { id: 'community', side: -1 },
-  { id: 'contemporary', side: 1 },
-  { id: 'giant', side: 1 },
+  { id: 'contemporary', side: -1 },
+  { id: 'giant', side: -1 },
+  { id: 'close', side: 1 },
+  { id: 'coauthor', side: 1 },
+  { id: 'community', side: 1 },
 ];
 const STEPS = 480; // directions in which an area is described, across its side
 
@@ -126,38 +136,55 @@ function solve(low, high, target, measure) {
   return (low + high) / 2;
 }
 
-// One side: `targets` are the areas wanted, each including those inside it.
-function makeSide(name, targets) {
+// One side: `targets` are the areas wanted, each including those inside it;
+// `tall` is how many times the form is drawn out in height.
+function makeSide(targets, tall) {
   const S = SETTINGS;
-  const table = (half, reachAt) => Float64Array.from({ length: STEPS + 1 }, (_, at) => reachAt(angleAt(half, at)));
-  if (name === 'hourglass') {
-    // one half of an hourglass: the outline leaves the meeting point along
-    // the two ends of the opening and comes round in one sweep; arcs around
-    // the meeting point cut it into its areas
-    const half = S.opens;
-    const one = table(half, (angle) => Math.max(0, Math.cos((angle / half) * (Math.PI / 2))) ** S.full);
-    const whole = targets[targets.length - 1];
-    const reach = one.map((value) => value * Math.sqrt(whole / areaOf(half, one)));
-    const cutAt = (radius) => reach.map((value) => Math.min(value, radius));
-    return {
-      half,
-      reaches: targets.map((target, at) =>
-        at === targets.length - 1 ? reach : cutAt(solve(0, Math.max(...reach), target, (radius) => areaOf(half, cutAt(radius)))),
-      ),
-    };
-  }
-  // circles: one through the meeting point for every area
-  const half = Math.PI / 2;
-  return { half, reaches: targets.map((target) => table(half, (angle) => 2 * Math.sqrt(target / Math.PI) * Math.cos(angle))) };
+  // One half of an hourglass: the outline leaves the meeting point along the
+  // two ends of the opening and comes round in one sweep; arcs around the
+  // meeting point cut it into its areas. Drawn out in height, a direction on
+  // the page answers to another in the plain form, and lengths grow.
+  const half = Math.atan(tall * Math.tan(S.opens));
+  const plain = (angle) => Math.atan2(Math.sin(angle), tall * Math.cos(angle));
+  const longer = (angle) => Math.hypot(Math.cos(plain(angle)), tall * Math.sin(plain(angle)));
+  const lobe = (angle) => Math.max(0, Math.cos((plain(angle) / S.opens) * (Math.PI / 2))) ** S.full;
+  const table = (cut, scale) =>
+    Float64Array.from({ length: STEPS + 1 }, (_, at) => {
+      const angle = angleAt(half, at);
+      return Math.min(lobe(angle), cut) * longer(angle) * scale;
+    });
+  const whole = targets[targets.length - 1];
+  const scale = Math.sqrt(whole / areaOf(half, table(1, 1)));
+  return {
+    half,
+    reaches: targets.map((target, at) =>
+      at === targets.length - 1 ? table(1, scale) : table(solve(0, 1, target, (cut) => areaOf(half, table(cut, scale))), scale),
+    ),
+  };
 }
 
-// The five areas in one of the forms. The two sides are equally large;
-// within a side the sizes follow from who stands there: every node asks for
-// room in proportion to its own area.
-export function makeShape(data, name = SHAPES[0]) {
+// How wide the map is for its height when it is not drawn out, found once.
+let plainAspect = 0;
+function tallFor(aspect) {
+  if (!plainAspect) {
+    const { half, reaches } = makeSide([Math.PI], 1);
+    let [far, high] = [0, 0];
+    reaches[0].forEach((reach, at) => {
+      far = Math.max(far, reach * Math.cos(angleAt(half, at)));
+      high = Math.max(high, reach * Math.abs(Math.sin(angleAt(half, at))));
+    });
+    plainAspect = far / high;
+  }
+  return plainAspect / aspect;
+}
+
+// The five areas, for a map `aspect` times as wide as tall. The two sides
+// are equally large; within a side the sizes follow from who stands there:
+// every node asks for room in proportion to its own area.
+export function makeShape(data, aspect = ASPECTS[0]) {
   const room = Object.fromEntries(GROUPS.map((group) => [group.id, 0]));
   for (const node of data.nodes) if (node.group in room) room[node.group] += node.size ** 2;
-  const shape = { name, groups: {}, sides: {} };
+  const shape = { aspect, groups: {}, sides: {}, outline: {} };
   for (const side of [-1, 1]) {
     const members = GROUPS.filter((group) => group.side === side);
     const all = members.reduce((sum, group) => sum + room[group.id], 0) || 1;
@@ -165,10 +192,10 @@ export function makeShape(data, name = SHAPES[0]) {
     const sum = shares.reduce((total, share) => total + share, 0);
     let total = 0;
     const targets = shares.map((share) => (total += (Math.PI * share) / sum));
-    const made = makeSide(name, targets);
+    const made = makeSide(targets, tallFor(aspect));
     shape.sides[side] = made;
     members.forEach((group, at) => {
-      shape.groups[group.id] = { side, half: made.half, inner: at ? made.reaches[at - 1] : null, outer: made.reaches[at], area: (Math.PI * shares[at]) / sum };
+      shape.groups[group.id] = { side, half: made.half, inner: at ? made.reaches[at - 1] : null, outer: made.reaches[at], area: (Math.PI * shares[at]) / sum, last: at === members.length - 1 };
     });
   }
   // THE LINES to draw, and where the names go
@@ -184,23 +211,22 @@ export function makeShape(data, name = SHAPES[0]) {
     const add = (at, far) => line.push([...point(side, angleAt(half, at), far), angleAt(half, at), Math.abs(far - outline[at]) < 1e-6]);
     for (let at = 0; at <= STEPS; at++) if (own(at)) add(at, outer[at]);
     area.line = line.map(([x, y]) => [x, y]);
-    // the name, on a wide page: along the upper part of the line. A circle
-    // carries it at the top; a part of the hourglass along its stretch of
-    // the outline of the whole half, the outermost at its highest point
+    // the same border in its stretches: those on the outline of the whole
+    // side, and the arc that parts this area from the next
+    area.parts = [];
+    line.forEach((entry, at) => {
+      const now = area.parts[area.parts.length - 1];
+      if (now && now.outline === entry[3]) now.points.push([entry[0], entry[1]]);
+      else area.parts.push({ outline: entry[3], points: at ? [[line[at - 1][0], line[at - 1][1]], [entry[0], entry[1]]] : [[entry[0], entry[1]]] });
+    });
+    // the name: along the upper part of the area's stretch of the outline,
+    // that of the outermost area as near its highest point (`top`) as it fits
     const upper = line.filter((entry) => entry[2] <= 1e-9);
-    const outline_ = upper.filter((entry) => entry[3]);
-    const last = group.id === 'community' || group.id === 'giant';
-    let wide = name === 'circles' || outline_.length < 2 ? upper : outline_;
-    if (name === 'hourglass' && last) {
-      const top = wide.reduce((best, entry, at) => (entry[1] < wide[best][1] ? at : best), 0);
-      const room = Math.min(top, wide.length - 1 - top);
-      if (room > wide.length * 0.2) wide = wide.slice(top - room, top + room + 1);
-    }
-    area.name = {
-      wide: wide.map(([x, y]) => [x, y]),
-      // on a tall page, where the map is turned: around the far end
-      tall: line.filter((entry) => Math.abs(entry[2]) <= Math.PI / 4 + 1e-9 && (name === 'circles' || last || !entry[3])).map(([x, y]) => [x, y]),
-    };
+    const onOutline = upper.filter((entry) => entry[3]);
+    const name = onOutline.length < 2 ? upper : onOutline;
+    const top = area.last ? name.reduce((best, entry, at) => (entry[1] < name[best][1] ? at : best), 0) : -1;
+    area.name = { points: name.map(([x, y]) => [x, y]), outline: onOutline.length >= 2, top };
+    if (area.last) shape.outline[side] = outer.reduce((points, far, at) => [...points, point(side, angleAt(half, at), far)], []);
     for (const [x, y] of area.line) {
       if (-x > farLeft) farLeft = -x;
       if (x > farRight) farRight = x;
@@ -210,11 +236,8 @@ export function makeShape(data, name = SHAPES[0]) {
   // how far the map reaches from the meeting point, and the middle of each side
   shape.box = { left: farLeft, right: farRight, half: farUp };
   shape.middle = {};
-  for (const [side, id] of [
-    [-1, 'community'],
-    [1, 'giant'],
-  ]) {
-    const xs = shape.groups[id].line.map((entry) => entry[0]);
+  for (const side of [-1, 1]) {
+    const xs = shape.outline[side].map((entry) => entry[0]);
     shape.middle[side] = [(Math.min(...xs) + Math.max(...xs)) / 2, 0];
   }
   return shape;
@@ -325,11 +348,11 @@ function places(shape, group, count, random) {
 
 // WHO STANDS WHERE. Returns a place for every node of `data`, in its order.
 const arranged = new Map();
-export function arrange(data, name = SHAPES[0]) {
-  if (arranged.get(name)?.data === data) return arranged.get(name).homes;
+export function arrange(data, aspect = ASPECTS[0]) {
+  if (arranged.get(aspect)?.data === data) return arranged.get(aspect).homes;
   const S = SETTINGS;
   const random = numbers(20261229);
-  const shape = makeShape(data, name);
+  const shape = makeShape(data, aspect);
   const homes = data.nodes.map(() => [0, 0]);
   const members = {};
   data.nodes.forEach((node, index) => node.group in shape.groups && (members[node.group] ||= []).push(index));
@@ -430,14 +453,14 @@ export function arrange(data, name = SHAPES[0]) {
     }
   }
   const rounded = homes.map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]);
-  arranged.set(name, { data, homes: rounded });
+  arranged.set(aspect, { data, homes: rounded });
   return rounded;
 }
 
 // Set the nodes up. `data` is network.json, `homes` the places found by
 // `arrange` when the site was built.
-export function createLayout(data, name, homes) {
-  const shape = makeShape(data, name);
+export function createLayout(data, aspect, homes) {
+  const shape = makeShape(data, aspect);
   const nodes = data.nodes.map((entry, index) => {
     const [x, y] = homes[index];
     return { index, group: entry.group, r: SETTINGS.unit * entry.size, x, y, hx: x, hy: y, vx: 0, vy: 0, away: false };
@@ -453,9 +476,10 @@ export function createLayout(data, name, homes) {
   return { shape, nodes, links, pairs, drawn };
 }
 
-// Change the form: the nodes are given their places in it, and travel there.
-export function reshape(layout, data, name, homes) {
-  layout.shape = makeShape(data, name);
+// Make the map taller or flatter: the nodes are given their places in the
+// new form, and travel there.
+export function reshape(layout, data, aspect, homes) {
+  layout.shape = makeShape(data, aspect);
   layout.nodes.forEach((node, index) => {
     [node.hx, node.hy] = homes[index];
     node.away = node.group in layout.shape.groups;
@@ -525,7 +549,7 @@ export function step(layout, dt, time, about = {}) {
     const y = node.y + node.vy * dt;
     const margin = node.r + 0.004;
     if (node.away) {
-      // on its way to a place in another form: borders do not count until it has arrived
+      // on its way to a place in a taller or flatter map: borders do not count until it has arrived
       node.x = x;
       node.y = y;
       if (Math.hypot(x - node.hx, y - node.hy) < 0.08 && fits(shape, node.group, x, y, margin)) node.away = false;

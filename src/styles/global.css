@@ -1335,6 +1335,10 @@ main {
   top: 0;
   pointer-events: none;
 }
+/* The sheen of the glass lies over the nodes. */
+.people .people-glass {
+  z-index: 1;
+}
 /* The name of the node under the pointer. */
 .people-name {
   position: absolute;
@@ -1355,34 +1359,25 @@ main {
 .people-name[data-on] {
   opacity: 1;
 }
-/* The card of the chosen node stays in sight at the top of the map while the
-   page scrolls, or at the bottom when the node itself is at the top. */
+/* The card of the chosen node stands on the map, in the middle of the half
+   away from the node: the script says where. */
 .people-card-slot {
   order: 0;
-  position: sticky;
-  top: calc(var(--bar-height) + 12px);
-  z-index: 3;
-  height: 0;
-  display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  pointer-events: none;
-}
-/* On a wide screen the whole map is in sight, and the card stands in the
-   middle of the large circle away from the chosen node: the script says where. */
-.people:not([data-turned]) .people-card-slot {
   position: absolute;
   top: 50%;
   left: 50%;
-  height: auto;
-  display: block;
+  z-index: 3;
   transform: translate(-50%, -50%);
+  pointer-events: none;
 }
-.people[data-card-low] .people-card-slot {
+/* On a narrow map it would cover most of it, and stands under the map. */
+.people[data-narrow] .people-card-slot {
   order: 2;
-  top: auto;
-  bottom: 12px;
-  align-items: flex-end;
+  position: static;
+  transform: none;
+  display: flex;
+  justify-content: center;
+  margin-top: 6px;
 }
 .people-card {
   flex: none;
@@ -1538,29 +1533,103 @@ main {
   margin-left: auto;
   color: var(--muted);
 }
-/* For now, over the map: the forms it can take, to choose one. */
-.people-shapes {
+/* Beside the map: a search box, and under it the interests, to light up the
+   people who match. The column is as tall as the map (the script says how
+   tall that is); the list of interests scrolls within it. */
+.people-search {
+  flex: none;
+  gap: 8px;
+  padding: 0 10px;
+  margin-bottom: 12px;
+}
+.people-search input {
+  padding: 5px 0;
+  font-size: 0.95rem;
+}
+.people-wrap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(180px, 19vw, 240px);
+  gap: clamp(14px, 2vw, 30px);
+  align-items: start;
+}
+.filters.people-interests {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  max-height: var(--people-high, 60vh);
+  margin-top: 4px;
+  padding-right: 0;
+  overflow: visible;
+}
+.people-interests ul {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  padding-right: 14px;
+}
+.people-interests h2 {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-top: 0;
+  padding-right: 14px;
+}
+.people-clear {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  cursor: pointer;
+}
+.people-clear:hover {
+  color: #fff;
+}
+.people-interests .filter[aria-pressed='true'] {
+  border-left-color: #fff;
+}
+@media (max-width: 860px) {
+  .people-wrap {
+    grid-template-columns: 1fr;
+  }
+  /* under the map: the search, and a few rows of interests, the rest by scrolling */
+  .filters.people-interests {
+    order: 0;
+    max-height: none;
+    margin-bottom: 14px;
+    padding: 0 0 10px;
+  }
+  .people-interests ul {
+    flex: none;
+    max-height: 8.6em;
+  }
+  .people-interests .filter[aria-pressed='true'] {
+    border-color: #fff;
+  }
+}
+/* For now, under the map: something to try, on or off. */
+.people-try {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 8px;
-  margin: 0 0 12px;
+  margin: -12px 0 22px;
   color: var(--muted);
   font-size: 0.9rem;
 }
-.people-shapes span {
-  margin-right: 6px;
-}
-.people-shapes button {
-  padding: 3px 12px;
+.people-try button {
+  padding: 2px 11px;
   border: 1px solid var(--line);
   background: none;
   color: var(--soft);
   font: inherit;
   cursor: pointer;
 }
-.people-shapes button:hover,
-.people-shapes button[aria-pressed='true'] {
+.people-try button:hover,
+.people-try button[aria-pressed='true'] {
   border-color: var(--accent);
   color: var(--ink);
 }

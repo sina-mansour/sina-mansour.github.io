@@ -5,17 +5,16 @@ import { icons } from '../../data/icons';
 import { listedProfiles } from '../../data/site';
 import network from '../../data/network.json';
 import { link } from '../../lib/paths';
-import { SHAPES, arrange } from '../../scripts/peoplenet-layout.js';
+import { ASPECTS, arrange } from '../../scripts/peoplenet-layout.js';
 
 const scholar = listedProfiles.find((profile) => profile.name === 'Google Scholar');
 const orcid = listedProfiles.find((profile) => profile.name === 'ORCID');
 
 // WHERE THE NODES STAND: found here, once, so that the page opens with every
-// node in its place (see src/scripts/peoplenet-layout.js). For now in each of
-// the forms the map can take, between which the page lets one choose; when
-// one is chosen the others go, and the chooser with them.
-const SHAPE_NAMES: Record<string, string> = { circles: 'Circles', hourglass: 'Hourglass' };
-const homes = Object.fromEntries(SHAPES.map((name: string) => [name, arrange(network, name)]));
+// node in its place (see src/scripts/peoplenet-layout.js): for each of the
+// forms the hourglass can take, from flat to tall, of which the browser
+// takes the one that fills its room best.
+const homes = Object.fromEntries(ASPECTS.map((aspect: number) => [aspect, arrange(network, aspect)]));
 
 // THE CARDS: what is shown of a person when their node is chosen. All of it
 // comes from src/data/network.json, which a script of the site's private
@@ -54,7 +53,11 @@ const nodes = network.nodes.map((person) => {
   if (info.known_for) card.known = info.known_for;
   if (info.about) card.about = info.about;
   if (info.note) card.note = info.note;
-  if (years(info.born, info.died)) card.years = years(info.born, info.died);
+  // Where the description already states the years, as Wikipedia's usually
+  // does ("... (1707–1783)"), they are not given a second time: the two
+  // records do not always agree.
+  const stated = /\([^()]*\d{3}[^()]*\)\s*$/.test(info.about || '');
+  if (!stated && years(info.born, info.died)) card.years = years(info.born, info.died);
   if (shared.length) {
     card.count = shared.length;
     card.papers = shared.slice(0, SHOWN).map(({ id, path }) => ({ title: publications.get(id), href: link(`/${path}/`) }));
@@ -83,21 +86,32 @@ const nodes = network.nodes.map((person) => {
   }
   return { name: person.name, group: person.group, size: person.size, concepts: person.concepts, card };
 });
+// THE COLOURS of the five areas, from the close collaborators to the giants
+// of the past: the hues of five evenly spaced places on the colour map
+// CET-I2 (isoluminant_cgo_80_c38, colorcet.com), each as saturated as a
+// screen shows at a lightness that reads on the dark ground (OKLCH:
+// lightness 0.68 to 0.84, chroma up to 0.21).
+const colours: Record<string, string> = {
+  close: '#20c1fd',
+  coauthor: '#23e8dc',
+  community: '#70eb61',
+  contemporary: '#ebc91e',
+  giant: '#fd8116',
+};
 const data = {
   groups: network.groups,
   nodes,
   links: network.links,
-  shape: SHAPES[0],
+  aspects: ASPECTS,
   homes,
+  colours,
   icons: Object.fromEntries(used.map((name) => [name, icons[name]])),
 };
-const colours: Record<string, string> = {
-  close: '#70d1ff',
-  coauthor: '#79d6ce',
-  community: '#9cd594',
-  contemporary: '#d9c677',
-  giant: '#ffb282',
-};
+// THE INTERESTS, to choose from beside the map: the most common first
+const people = nodes.slice(1);
+const interests = [...new Set(people.flatMap((person) => person.concepts || []))]
+  .map((name) => ({ name, count: people.filter((person) => person.concepts?.includes(name)).length }))
+  .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
 const listed = network.groups
   .map((group) => ({
     ...group,
@@ -120,23 +134,40 @@ const listed = network.groups
     </p>
   </div>
 
-  <p class="people-shapes" data-people-shapes>
-    <span>Form of the map (to choose one):</span>
-    {
-      SHAPES.map((name: string) => (
-        <button type="button" data-shape={name} aria-pressed={name === SHAPES[0] ? 'true' : 'false'}>
-          {SHAPE_NAMES[name]}
-        </button>
-      ))
-    }
-  </p>
+  <div data-people-place>
+    <div class="people-wrap">
+      <section class="people" data-people data-no-net aria-label="A map of the people">
+        <div class="people-card-slot"><aside class="people-card" aria-live="polite" hidden></aside></div>
+        <canvas aria-hidden="true"></canvas>
+        <p class="people-name" aria-hidden="true"></p>
+        <script type="application/json" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+      </section>
 
-  <section class="people" data-people data-no-net aria-label="A map of the people">
-    <div class="people-card-slot"><aside class="people-card" aria-live="polite" hidden></aside></div>
-    <canvas aria-hidden="true"></canvas>
-    <p class="people-name" aria-hidden="true"></p>
-    <script type="application/json" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
-  </section>
+      <aside class="filters people-interests" aria-label="Search and interests: light up the people who match">
+        <label class="search people-search">
+          <span class="visually-hidden">Search the people of the map: names, facts, titles and interests</span>
+          <input type="search" placeholder="Search" autocomplete="off" data-people-search />
+          <span class="search-count" data-people-count aria-live="polite">{people.length}</span>
+        </label>
+        <h2>
+          Interests
+          <button class="people-clear" type="button" data-people-clear hidden>Clear</button>
+        </h2>
+        <ul>
+          {
+            interests.map((interest) => (
+              <li>
+                <button class="filter" type="button" data-concept={interest.name} aria-pressed="false">
+                  <span>{interest.name}</span>
+                  <span class="n">{interest.count}</span>
+                </button>
+              </li>
+            ))
+          }
+        </ul>
+      </aside>
+    </div>
+  </div>
 
   <ul class="people-legend" aria-label="What the lines mean">
     <li><svg viewBox="0 0 34 6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" /></svg>wrote together</li>
@@ -149,11 +180,17 @@ const listed = network.groups
     <li class="hint">Choose a node to read about a person; press and hold to draw the nodes near.</li>
   </ul>
 
+  <p class="people-try" data-people-glass>
+    <span>Glass effect (to try):</span>
+    <button type="button" data-glass="on" aria-pressed="true">On</button>
+    <button type="button" data-glass="off" aria-pressed="false">Off</button>
+  </p>
+
   <p class="disclaimer people-disclaimer">
-    This network is not complete and likely misses many worthy mentions. It was put together partly by hand
-    and partly automatically, from the author lists and the reference lists of my publications, and is
-    incomplete by nature. Fuller lists of co-authors are on <a href={scholar?.href}>Google Scholar</a>
-    and <a href={orcid?.href}>ORCID</a>.
+    This network was compiled from the author and reference lists of my publications through a combination of
+    automated extraction and manual curation. It is inevitably incomplete, and any omissions are unintentional.
+    For a more comprehensive record of my collaborations, please visit my{' '}
+    <a href={scholar?.href}>Google Scholar</a>{' '}and{' '}<a href={orcid?.href}>ORCID</a>{' '}profiles.
   </p>
 
   <details class="people-list">
