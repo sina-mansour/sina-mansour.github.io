@@ -7,37 +7,41 @@
 // giants of the past around them. This file holds the areas and the places of
 // the nodes, without any drawing.
 //
-// THE AREAS can take one of several forms (SHAPES below). Whatever the form,
-// an area is described from the meeting point: for every direction, how far
-// from the point it begins and how far it ends. That is all the rest of the
-// file needs to know, so the forms can be exchanged freely.
+// THE AREAS can take one of two forms (SHAPES below): circles through the
+// meeting point, or the two halves of an hourglass, cut by arcs. Whatever
+// the form, an area is described from the meeting point: for every
+// direction, how far from the point it begins and how far it ends. That is
+// all the rest of the file needs to know, so the forms can be exchanged
+// freely. The two sides are equally large; within a side every area has
+// room in proportion to the people in it.
 //
 // THE PLACES. Every area is first covered evenly with as many places as it
 // has people. Then the people are given the places, so that those who are
 // linked stand near one another: two people of one area change places
-// whenever that shortens the links, counted by their strength. This is done
-// once, when the site is built (`arrange`), and the places are handed to the
-// browser.
+// whenever that shortens the links, counted by their strength. Last, people
+// who are linked move closer together, away from their places, so that
+// groups show and a little room opens between them. This is done once, when
+// the site is built (`arrange`), and the places are handed to the browser.
 //
 // THE MOVEMENT. In the browser every node is held to its place by a spring
 // and never stops moving a little around it: a slow wind sways the map, in
 // broad swirls, so that neighbours sway together; linked nodes drag one
 // another along; a held press draws the nodes near. No node leaves its area.
 //
-// Lengths: the left side as a whole has the area of a circle of radius 1,
+// Lengths: each side as a whole has the area of a circle of radius 1,
 // whatever the form; the meeting point is the origin, the left side lies on
 // the negative x axis.
 
-export const SHAPES = ['circles', 'squircles', 'cones', 'drops'];
+export const SHAPES = ['circles', 'hourglass'];
 
 export const SETTINGS = {
   unit: 1 / 150, // radius of the owner's node; every other node is 1.5 to 3 of these
-  least: 0.07, // an area is never smaller than this share of the left side
-  // the forms
-  squircle: 4, // the power of the rounded square: 2 is a circle, the higher the squarer
-  cone: 0.6, // half the opening of a cone, in radians
-  drop: 0.85, // half the height of the drops, which is the same on both sides,
-  dropOpens: 0.9, // and half their opening at the meeting point, in radians
+  least: 0.1, // an area is never smaller than this share of its side
+  // the hourglass: each half opens from the meeting point by this much to
+  // either side of the axis, in radians (a quarter turn in all would be the
+  // sign for infinity; a little more makes it less flat),
+  opens: 0.9,
+  full: 0.5, // and is the fuller towards its far end the smaller this is
   // the places
   border: 0.022, // room kept between a node and the border of its area
   owner: 0.06, // and around the meeting point
@@ -49,6 +53,13 @@ export const SETTINGS = {
   toOwner: 0.45, // and a link to the owner, which nearly everyone has, this much of another
   rounds: 3000, // exchanges tried, for every person
   warm: 0.25, // how readily a worse exchange is accepted at first, against the usual link
+  // groups: a person moves from the place towards the middle of the people
+  // of the same area they are linked to, this much of the way (0: everyone
+  // stays, evenly spread; towards 1: tight groups and wide gaps),
+  gather: 0.6,
+  gatherRounds: 90,
+  gatherMost: 1.8, // but never further than this many times the usual distance between neighbours,
+  apart: 0.42, // and no two stand closer than this much of it
   // the movement
   spring: 7, // how firmly a node is held to its place
   drag: 2.8, // how fast movement dies down, per second
@@ -119,69 +130,45 @@ function solve(low, high, target, measure) {
 function makeSide(name, targets) {
   const S = SETTINGS;
   const table = (half, reachAt) => Float64Array.from({ length: STEPS + 1 }, (_, at) => reachAt(angleAt(half, at)));
-  if (name === 'cones') {
-    // slices of one opening, cut by arcs around the meeting point
-    return { half: S.cone, reaches: targets.map((target) => table(S.cone, () => Math.sqrt(target / S.cone))) };
-  }
-  if (name === 'drops') {
-    // a drop that hangs from the meeting point: two straight sides that open
-    // from the point and pass, where they touch it, into a rounded end. The
-    // opening and the height are given, the same on both sides; the length
-    // follows from the area. Arcs around the meeting point cut it.
-    const half = S.dropOpens;
-    const slope = Math.tan(half);
-    const lobe = (round) => {
-      // the rounded end is an ellipse, `round` long and S.drop high, as far
-      // along the axis as makes the sides touch it
-      const centre = Math.hypot(round, S.drop / slope);
-      return table(half, (angle) => {
-        const cosine = Math.cos(angle);
-        const sine = Math.sin(angle);
-        const square = (cosine / round) ** 2 + (sine / S.drop) ** 2;
-        const linear = (centre * cosine) / round ** 2;
-        return (linear + Math.sqrt(Math.max(0, linear ** 2 - square * ((centre / round) ** 2 - 1)))) / square;
-      });
-    };
+  if (name === 'hourglass') {
+    // one half of an hourglass: the outline leaves the meeting point along
+    // the two ends of the opening and comes round in one sweep; arcs around
+    // the meeting point cut it into its areas
+    const half = S.opens;
+    const one = table(half, (angle) => Math.max(0, Math.cos((angle / half) * (Math.PI / 2))) ** S.full);
     const whole = targets[targets.length - 1];
-    const reach = lobe(solve(1e-3, 20, whole, (round) => areaOf(half, lobe(round))));
-    const cut = (radius) => reach.map((value) => Math.min(value, radius));
+    const reach = one.map((value) => value * Math.sqrt(whole / areaOf(half, one)));
+    const cutAt = (radius) => reach.map((value) => Math.min(value, radius));
     return {
       half,
       reaches: targets.map((target, at) =>
-        at === targets.length - 1 ? reach : cut(solve(0, Math.max(...reach), target, (radius) => areaOf(half, cut(radius)))),
+        at === targets.length - 1 ? reach : cutAt(solve(0, Math.max(...reach), target, (radius) => areaOf(half, cutAt(radius)))),
       ),
     };
   }
-  // circles and rounded squares: one outline through the meeting point, in several sizes
+  // circles: one through the meeting point for every area
   const half = Math.PI / 2;
-  const power = name === 'squircles' ? S.squircle : 2;
-  const one = table(half, (angle) => {
-    const cosine = Math.cos(angle);
-    const sine = Math.abs(Math.sin(angle));
-    if (cosine < 1e-9) return 0;
-    // how far along this direction the outline of size 1, centred one unit along the axis, is met
-    return solve(1e-9, 3, 1, (far) => Math.abs(1 - far * cosine) ** power + (far * sine) ** power);
-  });
-  const unit = areaOf(half, one);
-  return { half, reaches: targets.map((target) => one.map((value) => value * Math.sqrt(target / unit))) };
+  return { half, reaches: targets.map((target) => table(half, (angle) => 2 * Math.sqrt(target / Math.PI) * Math.cos(angle))) };
 }
 
-// The five areas in one of the forms. Their sizes follow from who stands in
-// them: every node asks for room in proportion to its own area, so that all
-// five are filled alike.
+// The five areas in one of the forms. The two sides are equally large;
+// within a side the sizes follow from who stands there: every node asks for
+// room in proportion to its own area.
 export function makeShape(data, name = SHAPES[0]) {
   const room = Object.fromEntries(GROUPS.map((group) => [group.id, 0]));
   for (const node of data.nodes) if (node.group in room) room[node.group] += node.size ** 2;
-  const left = GROUPS.filter((group) => group.side < 0).reduce((sum, group) => sum + room[group.id], 0) || 1;
   const shape = { name, groups: {}, sides: {} };
   for (const side of [-1, 1]) {
     const members = GROUPS.filter((group) => group.side === side);
+    const all = members.reduce((sum, group) => sum + room[group.id], 0) || 1;
+    const shares = members.map((group) => Math.max(SETTINGS.least, room[group.id] / all));
+    const sum = shares.reduce((total, share) => total + share, 0);
     let total = 0;
-    const targets = members.map((group) => (total += Math.PI * Math.max(SETTINGS.least, room[group.id] / left)));
+    const targets = shares.map((share) => (total += (Math.PI * share) / sum));
     const made = makeSide(name, targets);
     shape.sides[side] = made;
     members.forEach((group, at) => {
-      shape.groups[group.id] = { side, half: made.half, inner: at ? made.reaches[at - 1] : null, outer: made.reaches[at] };
+      shape.groups[group.id] = { side, half: made.half, inner: at ? made.reaches[at - 1] : null, outer: made.reaches[at], area: (Math.PI * shares[at]) / sum };
     });
   }
   // THE LINES to draw, and where the names go
@@ -194,23 +181,17 @@ export function makeShape(data, name = SHAPES[0]) {
     const line = []; // the border that is this area's own: [x, y, direction, on the outline of the whole side]
     const outline = shape.sides[side].reaches[shape.sides[side].reaches.length - 1];
     const own = (at) => outer[at] - from(at) > 1e-6;
-    const add = (at, far, edge = false) => line.push([...point(side, angleAt(half, at), far), angleAt(half, at), edge || Math.abs(far - outline[at]) < 1e-6, edge]);
-    // a straight side, where the area does not narrow to nothing at the end of the opening
-    if (own(0)) add(0, from(0), true), add(0, outer[0], true);
+    const add = (at, far) => line.push([...point(side, angleAt(half, at), far), angleAt(half, at), Math.abs(far - outline[at]) < 1e-6]);
     for (let at = 0; at <= STEPS; at++) if (own(at)) add(at, outer[at]);
-    if (own(STEPS)) add(STEPS, outer[STEPS], true), add(STEPS, from(STEPS), true);
     area.line = line.map(([x, y]) => [x, y]);
-    // the name, on a wide page: along the upper part of the line. Circles
-    // and rounded squares carry it at the top; a cone along its straight
-    // side; a drop along its part of the outline of the whole drop
+    // the name, on a wide page: along the upper part of the line. A circle
+    // carries it at the top; a part of the hourglass along its stretch of
+    // the outline of the whole half, the outermost at its highest point
     const upper = line.filter((entry) => entry[2] <= 1e-9);
-    const rounded = name === 'circles' || name === 'squircles';
-    const sides = upper.filter((entry) => (name === 'cones' ? entry[4] : entry[3]));
+    const outline_ = upper.filter((entry) => entry[3]);
     const last = group.id === 'community' || group.id === 'giant';
-    let wide = rounded || sides.length < 2 ? upper : sides;
-    if (name === 'drops' && last) {
-      // the outer part of a drop is long and turns down at its far end: the
-      // name is centred on its highest point, where that leaves room enough
+    let wide = name === 'circles' || outline_.length < 2 ? upper : outline_;
+    if (name === 'hourglass' && last) {
       const top = wide.reduce((best, entry, at) => (entry[1] < wide[best][1] ? at : best), 0);
       const room = Math.min(top, wide.length - 1 - top);
       if (room > wide.length * 0.2) wide = wide.slice(top - room, top + room + 1);
@@ -218,7 +199,7 @@ export function makeShape(data, name = SHAPES[0]) {
     area.name = {
       wide: wide.map(([x, y]) => [x, y]),
       // on a tall page, where the map is turned: around the far end
-      tall: line.filter((entry) => !entry[4] && Math.abs(entry[2]) <= Math.PI / 4 + 1e-9 && (rounded || last || !entry[3])).map(([x, y]) => [x, y]),
+      tall: line.filter((entry) => Math.abs(entry[2]) <= Math.PI / 4 + 1e-9 && (name === 'circles' || last || !entry[3])).map(([x, y]) => [x, y]),
     };
     for (const [x, y] of area.line) {
       if (-x > farLeft) farLeft = -x;
@@ -396,6 +377,57 @@ export function arrange(data, name = SHAPES[0]) {
     const change = length(a, homes[b], b) + length(b, homes[a], a) - length(a, homes[a], b) - length(b, homes[b], a);
     const heat = S.warm * usual * between * 6 * (1 - count / tries) ** 2;
     if (change < 0 || (heat > 0 && random() < Math.exp(-change / heat))) [homes[a], homes[b]] = [homes[b], homes[a]];
+  }
+  // GROUPS: everyone moves towards the people they are linked to, part of
+  // the way; whoever comes too close to another is moved apart again, and
+  // no one leaves their area.
+  const given = homes.map(([x, y]) => [x, y]);
+  const usualGap = {};
+  for (const group of Object.keys(members)) usualGap[group] = Math.sqrt(shape.groups[group].area / members[group].length);
+  const groupOf = data.nodes.map((node) => node.group);
+  for (let round = 0; round < S.gatherRounds; round++) {
+    const next = homes.map(([x, y]) => [x, y]);
+    for (let index = 1; index < homes.length; index++) {
+      let [sx, sy, sum] = [0, 0, 0];
+      for (const [to, counts] of linksOf[index]) {
+        if (groupOf[to] !== groupOf[index]) continue;
+        sx += homes[to][0] * counts;
+        sy += homes[to][1] * counts;
+        sum += counts;
+      }
+      if (!sum) continue;
+      let tx = S.gather * (sx / sum - given[index][0]);
+      let ty = S.gather * (sy / sum - given[index][1]);
+      const most = S.gatherMost * usualGap[groupOf[index]];
+      const shift = Math.hypot(tx, ty);
+      if (shift > most) [tx, ty] = [(tx * most) / shift, (ty * most) / shift];
+      tx += given[index][0];
+      ty += given[index][1];
+      next[index] = [homes[index][0] + (tx - homes[index][0]) * 0.3, homes[index][1] + (ty - homes[index][1]) * 0.3];
+    }
+    for (const group of Object.keys(members)) {
+      const list = members[group];
+      for (let i = 0; i < list.length; i++) {
+        for (let j = i + 1; j < list.length; j++) {
+          const a = next[list[i]];
+          const b = next[list[j]];
+          const dx = b[0] - a[0];
+          const dy = b[1] - a[1];
+          const far = Math.hypot(dx, dy) || 1e-9;
+          const least = S.apart * usualGap[group];
+          if (far >= least) continue;
+          const push = (least - far) / 2 / far;
+          a[0] -= dx * push;
+          a[1] -= dy * push;
+          b[0] += dx * push;
+          b[1] += dy * push;
+        }
+      }
+      for (const index of list) {
+        const [x, y] = next[index];
+        if (Math.hypot(x, y) > S.owner && fits(shape, group, x, y, S.border)) homes[index] = [x, y];
+      }
+    }
   }
   const rounded = homes.map(([x, y]) => [Math.round(x * 1e4) / 1e4, Math.round(y * 1e4) / 1e4]);
   arranged.set(name, { data, homes: rounded });

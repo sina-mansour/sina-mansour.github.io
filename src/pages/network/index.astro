@@ -14,7 +14,7 @@ const orcid = listedProfiles.find((profile) => profile.name === 'ORCID');
 // node in its place (see src/scripts/peoplenet-layout.js). For now in each of
 // the forms the map can take, between which the page lets one choose; when
 // one is chosen the others go, and the chooser with them.
-const SHAPE_NAMES: Record<string, string> = { circles: 'Circles', squircles: 'Rounded squares', cones: 'Cones', drops: 'Drops' };
+const SHAPE_NAMES: Record<string, string> = { circles: 'Circles', hourglass: 'Hourglass' };
 const homes = Object.fromEntries(SHAPES.map((name: string) => [name, arrange(network, name)]));
 
 // THE CARDS: what is shown of a person when their node is chosen. All of it
@@ -33,6 +33,8 @@ const MARKS: Record<string, { icon: string; title: string }> = {
   orcid: { icon: 'orcid', title: 'ORCID' },
   youtube: { icon: 'youtube', title: 'YouTube' },
   github: { icon: 'github', title: 'GitHub' },
+  linkedin: { icon: 'profile', title: 'LinkedIn' },
+  researchgate: { icon: 'profile', title: 'ResearchGate' },
   blog: { icon: 'link', title: 'Blog' },
   site: { icon: 'link', title: 'Website' },
 };
@@ -70,6 +72,14 @@ const nodes = network.nodes.map((person) => {
       icon: MARKS[kind]?.icon || 'link',
       title: kind === 'scholar-search' ? `Search Google Scholar for ${person.name}` : MARKS[kind]?.title || 'Website',
     }));
+  }
+  if (person.group === 'self') {
+    // the owner's own card: a word on what the map is, and the owner's profiles
+    card.note = 'This network shows my subjective selection of the people who inspired and enabled my research.';
+    card.links = listedProfiles
+      .filter((profile) => ['Google Scholar', 'ORCID', 'GitHub'].includes(profile.name))
+      .map((profile) => ({ href: profile.href, icon: profile.icon, title: profile.name }));
+    return { name: 'Me (Sina)', group: person.group, size: person.size, concepts: person.concepts, card };
   }
   return { name: person.name, group: person.group, size: person.size, concepts: person.concepts, card };
 });
@@ -139,6 +149,13 @@ const listed = network.groups
     <li class="hint">Choose a node to read about a person; press and hold to draw the nodes near.</li>
   </ul>
 
+  <p class="disclaimer people-disclaimer">
+    This network is not complete and likely misses many worthy mentions. It was put together partly by hand
+    and partly automatically, from the author lists and the reference lists of my publications, and is
+    incomplete by nature. Fuller lists of co-authors are on <a href={scholar?.href}>Google Scholar</a>
+    and <a href={orcid?.href}>ORCID</a>.
+  </p>
+
   <details class="people-list">
     <summary>The same people, as a list</summary>
     {
@@ -158,13 +175,6 @@ const listed = network.groups
       ))
     }
   </details>
-
-  <p class="disclaimer section">
-    This network is not complete and likely misses many worthy mentions. It was put together partly by hand
-    and partly automatically, from the author lists and the reference lists of my publications, and is
-    incomplete by nature. Fuller lists of co-authors are on <a href={scholar?.href}>Google Scholar</a> and
-    <a href={orcid?.href}>ORCID</a>.
-  </p>
 
   <script>
     import { startPeople } from '../../scripts/peoplenet.js';

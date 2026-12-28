@@ -31,6 +31,15 @@ const SETTINGS = {
     contemporary: '#d9c677',
     giant: '#ffb282',
   },
+  // the nodes themselves are a little brighter than the lines of their areas
+  nodes: {
+    self: '#ffffff',
+    close: '#9bdfff',
+    coauthor: '#a1e2dd',
+    community: '#bae2b4',
+    contemporary: '#e4d7a0',
+    giant: '#ffc9a8',
+  },
   ground: '#25282c',
   accent: '#74d0e4',
   ink: '233, 232, 227',
@@ -41,9 +50,9 @@ const SETTINGS = {
   // that none of the areas has)
   kinds: ['233, 232, 227', '182, 155, 255', '255, 143, 191'],
   linkAlpha: [0.1, 0.19, 0.15],
-  thin: 900, // the thinnest link is the left circle's radius over this, in pixels,
-  thinnest: 0.35, // but never less than this;
-  thicken: 1.9, // a link of width w (1 to 3) is drawn w to this power times as thick,
+  thin: 1250, // the thinnest link is the map's unit (the radius of a side's circle) over this, in pixels,
+  thinnest: 0.3, // but never less than this;
+  thicken: 1.8, // a link of width w (1 to 3) is drawn w to this power times as thick,
   bolder: 1.4, // and the widest this much more opaque than the thinnest
   fullAt: 440, // on a smaller map the same links lie closer together: they are drawn fainter, in proportion
   linksEvery: 3, // frames between two redrawings of a kind of link, while the nodes only drift
@@ -80,7 +89,7 @@ const SETTINGS = {
   // the names of the areas, written along their lines
   label: { size: 14, least: 9, family: "'Ubuntu', 'Helvetica Neue', Arial, sans-serif", spacing: 1.6 },
   shortLabels: { contemporary: 'Contemporaries', close: 'Close' }, // used where the full name would take too much of its line
-  labelMost: { round: 0.6, straight: 0.9 }, // of the stretch of line that carries the name: less where the line bends away
+  labelMost: 0.6, // of the stretch of line that carries the name
   dashed: { close: [5, 5] }, // areas whose line is dashed: the border is less sharp than the others
 };
 
@@ -164,7 +173,11 @@ export function startPeople(root) {
   // links of one kind and about one width are drawn in one go
   const BUCKETS = 5;
   const bundles = [];
+  // Links to the owner are left out here: nearly everyone has one, and
+  // together they would cover the map. They show when the owner, or the
+  // person at their other end, is looked at.
   links.forEach((link, index) => {
+    if (link.a === 0 || link.b === 0) return;
     const bucket = Math.min(BUCKETS - 1, Math.floor(((link.width - 1) / 2) * BUCKETS));
     const key = link.kind * BUCKETS + bucket;
     (bundles[key] ||= { kind: link.kind, width: 1 + ((bucket + 0.5) * 2) / BUCKETS, links: [] }).links.push(index);
@@ -263,7 +276,8 @@ export function startPeople(root) {
     rest[index] = clock + SETTINGS.refractory;
     const next = strength * (resting ? SETTINGS.restingGain : SETTINGS.hopGain);
     if (hop >= (resting ? SETTINGS.restingHops : SETTINGS.hops) || next < 0.1 || pulses.length > SETTINGS.mostPulses) return;
-    const targets = linksOf[index].filter((at) => rest[links[at].a === index ? links[at].b : links[at].a] <= clock);
+    // activity leaves the owner along the owner's links, but does not travel to the owner along a link that is not drawn
+    const targets = linksOf[index].filter((at) => (index === 0 || (links[at].a !== 0 && links[at].b !== 0)) && rest[links[at].a === index ? links[at].b : links[at].a] <= clock);
     while (targets.length > (resting ? SETTINGS.restingFanOut : SETTINGS.fanOut)) targets.splice(Math.floor(Math.random() * targets.length), 1);
     const [least, each, most] = SETTINGS.travel;
     for (const at of targets) {
@@ -316,7 +330,7 @@ export function startPeople(root) {
       total = widths.reduce((sum, value) => sum + value, 0);
     };
     measure();
-    const most = SETTINGS.labelMost[layout.shape.name === 'circles' || layout.shape.name === 'squircles' ? 'round' : 'straight'];
+    const most = SETTINGS.labelMost;
     if (total > most * whole && SETTINGS.shortLabels[group]) {
       text = SETTINGS.shortLabels[group].toUpperCase();
       measure();
@@ -482,7 +496,7 @@ export function startPeople(root) {
       context.globalAlpha = dim;
       context.beginPath();
       context.arc(x, y, r, 0, TAU);
-      context.fillStyle = SETTINGS.colours[node.group];
+      context.fillStyle = SETTINGS.nodes[node.group];
       context.fill();
       context.lineWidth = 1;
       context.strokeStyle = SETTINGS.ground;
@@ -619,7 +633,7 @@ export function startPeople(root) {
     card.replaceChildren();
     card.style.setProperty('--c', SETTINGS.colours[person.group]);
     const head = element('div', 'people-card-head');
-    head.append(element('span', 'people-card-kind', person.group === 'self' ? 'Where the circles meet' : labels[person.group]));
+    head.append(element('span', 'people-card-kind', person.group === 'self' ? '' : labels[person.group]));
     const close = element('button', 'people-card-close');
     close.type = 'button';
     close.setAttribute('aria-label', 'Close');

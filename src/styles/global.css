@@ -1620,6 +1620,11 @@ main {
   color: var(--muted);
   font-size: 0.95rem;
 }
+/* Under the Network page's map the note runs the full width, in fewer lines. */
+.people-disclaimer {
+  max-width: none;
+  margin: 0 0 22px;
+}
 .contact {
   max-width: 44em;
   margin-top: 14px;
