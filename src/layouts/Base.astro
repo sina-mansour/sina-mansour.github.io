@@ -175,6 +175,18 @@ const brain = await getImage({ src: coinBrain, width: 120 });
         (event.currentTarget as HTMLElement).setAttribute('aria-expanded', String(Boolean(open)));
       });
 
+      // LINKS THAT LEAVE THE SITE open in a new tab, so that the site stays
+      // open behind them. A link marked `data-same-tab` is left alone.
+      const outward = () => {
+        document.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((link) => {
+          if (link.target || link.hasAttribute('data-same-tab')) return;
+          if (!/^https?:$/.test(link.protocol) || link.origin === location.origin) return;
+          link.target = '_blank';
+          link.rel = [...new Set([...link.rel.split(/\s+/).filter(Boolean), 'noopener'])].join(' ');
+        });
+      };
+      document.addEventListener('astro:page-load', outward);
+
       // PAGE CHANGES: the line in the menu sets off at once; the page fades out
       // while the next one is fetched, and the next one fades in (a style rule
       // on <main> does that for every page that arrives).
