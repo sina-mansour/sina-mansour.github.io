@@ -38,15 +38,18 @@ let pathname = bare(Astro.url.pathname).replace(/\.html$/, '');
 if (!pathname.endsWith('/') && !/^\/(publication|talks|teaching)\/./.test(pathname) && pathname !== '/404') {
   pathname += '/';
 }
+// Three kinds of page: the home page, where the background shows most; the
+// Network page, which has a map of its own and no brain behind it; the rest.
+const pageKind = (path: string) => (path === '/' ? 'home' : path.startsWith('/network') ? 'network' : 'inner');
 const address = new URL(pathname, Astro.site).href;
 const imageAddress = new URL(image, Astro.site).href;
 // The logo is a coin: the two pictures are its sides (see src/scripts/coin.js).
-const face = await getImage({ src: coinFace, width: 96 });
-const brain = await getImage({ src: coinBrain, width: 96 });
+const face = await getImage({ src: coinFace, width: 120 });
+const brain = await getImage({ src: coinBrain, width: 120 });
 ---
 
 <!doctype html>
-<html lang="en" transition:animate="none" data-page={pathname === '/' ? 'home' : 'inner'}>
+<html lang="en" transition:animate="none" data-page={pageKind(pathname)}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -79,8 +82,8 @@ const brain = await getImage({ src: coinBrain, width: 96 });
         <a class="wordmark" href={link('/')}>
           <span class="coin" aria-hidden="true">
             <span class="coin-turn">
-              <img class="coin-side" src={face.src} alt="" width="34" height="34" />
-              <img class="coin-side coin-back" src={brain.src} alt="" width="34" height="34" />
+              <img class="coin-side" src={face.src} alt="" width="40" height="40" />
+              <img class="coin-side coin-back" src={brain.src} alt="" width="40" height="40" />
             </span>
           </span>
           {site.name}
@@ -187,7 +190,8 @@ const brain = await getImage({ src: coinBrain, width: 96 });
       });
       // The page kind is an attribute of <html>, which a page change replaces.
       document.addEventListener('astro:after-swap', () => {
-        document.documentElement.dataset.page = bare(location.pathname) === '/' ? 'home' : 'inner';
+        const path = bare(location.pathname);
+        document.documentElement.dataset.page = path === '/' ? 'home' : path.startsWith('/network') ? 'network' : 'inner';
       });
     </script>
   </body>

@@ -1,18 +1,69 @@
 ---
+import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import { listedProfiles } from '../../data/site';
+import network from '../../data/network.json';
+import { link } from '../../lib/paths';
+import { createLayout, settle } from '../../scripts/peoplenet-layout.js';
 
 const scholar = listedProfiles.find((profile) => profile.name === 'Google Scholar');
 const orcid = listedProfiles.find((profile) => profile.name === 'ORCID');
-// The kinds of connection the map will show, from the closest outwards,
-// each with a colour: five steps along CET-I2, the map of the background's links.
-const circles = [
-  { name: 'Close collaborators', colour: '#70d1ff' },
-  { name: 'Co-authors', colour: '#79d6ce' },
-  { name: 'Research community', colour: '#9cd594' },
-  { name: 'Thinkers across disciplines', colour: '#d9c677' },
-  { name: 'Giants of the past', colour: '#ffb282' },
-];
+
+// WHERE THE NODES REST: found here, once, so that the page opens with every
+// node in its place (see src/scripts/peoplenet-layout.js).
+const start = settle(createLayout(network));
+
+// THE CARDS: what is shown of a person when their node is chosen. All of it
+// comes from src/data/network.json, which a script of the site's private
+// workshop writes from the publications' author lists and from public records.
+const publications = new Map((await getCollection('publications')).map((entry) => [entry.id, entry.data.title]));
+const SHOWN = 2; // publications listed on a card
+// Years of long ago are not known to the year: they are marked "c.".
+const years = (born?: number, died?: number) => {
+  const year = (value: number) => `${value < 1500 ? 'c. ' : ''}${value < 0 ? `${-value} BCE` : value}`;
+  if (born === undefined) return '';
+  return died === undefined ? `Born ${year(born)}` : `${year(born)} to ${year(died)}`;
+};
+const nodes = network.nodes.map((person) => {
+  const info = person.info as Record<string, any>;
+  const shared = ((info.publications as string[]) || [])
+    .map((path) => ({ id: path.split('/').pop() as string, path }))
+    .filter(({ id }) => publications.has(id));
+  const card: Record<string, unknown> = {};
+  if (info.known_for) card.known = info.known_for;
+  if (info.about) card.about = info.about;
+  if (info.note) card.note = info.note;
+  if (years(info.born, info.died)) card.years = years(info.born, info.died);
+  if (shared.length) {
+    card.count = shared.length;
+    card.papers = shared.slice(0, SHOWN).map(({ id, path }) => ({ title: publications.get(id), href: link(`/${path}/`) }));
+  }
+  if (info.cited) card.cited = info.cited;
+  if (info.cited_works?.length) {
+    card.works = (info.cited_works as { title: string; year?: number; doi: string }[]).map((work) => ({
+      title: work.year ? `${work.title} (${work.year})` : work.title,
+      href: `https://doi.org/${work.doi}`,
+    }));
+  }
+  if (info.link) {
+    card.link = { href: info.link, label: info.link_label || (/wikipedia\.org/.test(info.link) ? 'Wikipedia' : 'Profile') };
+  }
+  return { name: person.name, group: person.group, size: person.size, concepts: person.concepts, card };
+});
+const data = { groups: network.groups, nodes, links: network.links, start };
+const colours: Record<string, string> = {
+  close: '#70d1ff',
+  coauthor: '#79d6ce',
+  community: '#9cd594',
+  contemporary: '#d9c677',
+  giant: '#ffb282',
+};
+const listed = network.groups
+  .map((group) => ({
+    ...group,
+    people: nodes.map((person, index) => ({ ...person, index })).filter((person) => person.group === group.id),
+  }))
+  .filter((group) => group.people.length);
 ---
 
 <Base
@@ -29,14 +80,58 @@ const circles = [
     </p>
   </div>
 
-  <ul class="circles" aria-label="Kinds of connection">
-    {circles.map((circle) => <li style={`--c: ${circle.colour}`}>{circle.name}</li>)}
+  <section class="people" data-people data-no-net aria-label="A map of the people">
+    <div class="people-card-slot"><aside class="people-card" aria-live="polite" hidden></aside></div>
+    <canvas aria-hidden="true"></canvas>
+    <p class="people-name" aria-hidden="true"></p>
+    <script type="application/json" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />
+  </section>
+
+  <ul class="people-legend" aria-label="What the lines mean">
+    <li><svg viewBox="0 0 34 6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" /></svg>wrote together</li>
+    <li>
+      <svg viewBox="0 0 34 6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" stroke-dasharray="6 4" /></svg>cited in my
+      publications
+    </li>
+    <li>
+      <svg viewBox="0 0 34 6" aria-hidden="true"><line x1="1" y1="3" x2="33" y2="3" stroke-dasharray="1.5 3.5" /></svg>shared
+      interests
+    </li>
+    <li class="hint">Choose a node to read about a person; press and hold to draw the nodes near.</li>
   </ul>
 
-  <p class="note">The map itself is being drawn and will appear here.</p>
+  <details class="people-list">
+    <summary>The same people, as a list</summary>
+    {
+      listed.map((group) => (
+        <div style={`--c: ${colours[group.id]}`}>
+          <h2>{group.label}</h2>
+          <ul>
+            {group.people.map((person) => (
+              <li>
+                <button type="button" data-person={person.index} aria-pressed="false">
+                  {person.name}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))
+    }
+  </details>
 
   <p class="disclaimer section">
     This network is not complete and likely misses many worthy mentions. Fuller lists of co-authors are
     on <a href={scholar?.href}>Google Scholar</a> and <a href={orcid?.href}>ORCID</a>.
   </p>
+
+  <script>
+    import { startPeople } from '../../scripts/peoplenet.js';
+
+    // The map is set up when this page arrives, the first time and after
+    // every return to it.
+    const begin = () => startPeople(document.querySelector('[data-people]'));
+    begin();
+    document.addEventListener('astro:after-swap', begin);
+  </script>
 </Base>

@@ -394,8 +394,12 @@ export function startNetwork(canvas) {
     draw();
   }
 
+  // The Network page has a map of its own: the brain is hidden there (a
+  // style rule does that) and stands still meanwhile.
+  const away = () => document.documentElement.dataset.page === 'network';
+
   function refresh() {
-    const shouldRun = !still.matches && !document.hidden;
+    const shouldRun = !still.matches && !document.hidden && !away();
     if (shouldRun && !running) {
       running = true;
       last = performance.now();
@@ -409,7 +413,7 @@ export function startNetwork(canvas) {
 
   // POINTER
   function move(event) {
-    if (event.pointerType === 'touch' && !press.held) return;
+    if (away() || (event.pointerType === 'touch' && !press.held)) return;
     // A drag while pressed turns the view: sideways about the upright axis,
     // up and down as a tilt, which stops before the view goes over the top.
     if (view.turning) {
@@ -429,7 +433,7 @@ export function startNetwork(canvas) {
   }
 
   function down(event) {
-    if (still.matches || event.button > 0) return;
+    if (still.matches || away() || event.button > 0) return;
     const target = event.target;
     if (!(target instanceof Element) || target.closest('a, button, input, textarea, select, summary, label, [data-no-net]')) {
       return;
@@ -467,6 +471,7 @@ export function startNetwork(canvas) {
   window.addEventListener('blur', up);
   window.addEventListener('scroll', () => !running && still.matches && rest(), { passive: true });
   document.addEventListener('visibilitychange', refresh);
+  document.addEventListener('astro:after-swap', () => setTimeout(refresh));
   still.addEventListener('change', refresh);
   if (still.matches) rest();
   refresh();
