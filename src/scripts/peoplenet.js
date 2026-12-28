@@ -9,8 +9,16 @@
 // than tall the three nested circles lie on the left and the two others on
 // the right; on a tall screen the same picture is turned a quarter, with the
 // giants of the past at the bottom.
+//
+// Activity runs over the map as it does over the brain behind the other
+// pages: a node near the pointer fires, the firing travels a few links
+// outwards, weaker at each step, a node that has fired rests for a moment,
+// and now and then a node fires by itself. The links here are far longer than
+// those between neighbouring parcels of the brain, so the activity travels
+// fewer steps: it should run over the map, not light all of it.
 
-import { CIRCLES, SETTINGS as PLACING, createLayout, step } from './peoplenet-layout.js';
+import { sample } from './colourmap.js';
+import { createLayout, step } from './peoplenet-layout.js';
 
 const TAU = Math.PI * 2;
 
@@ -30,28 +38,42 @@ const SETTINGS = {
   tall: 640, // below this width, or on a screen taller than wide, the map is turned
   // links: by shared authorship, by citation, by shared concepts
   dashes: [[], [5.5, 4], [1.3, 3.4]],
-  linkAlpha: [0.15, 0.2, 0.3],
-  thin: 520, // the thinnest link is the largest radius over this, in pixels,
-  thinnest: 0.5, // but never less than this; the thickest is three times that
+  linkAlpha: [0.1, 0.22, 0.3],
+  thin: 900, // the thinnest link is the left circle's radius over this, in pixels,
+  thinnest: 0.35, // but never less than this;
+  thicken: 1.9, // a link of width w (1 to 3) is drawn w to this power times as thick,
+  bolder: 1.4, // and the widest this much more opaque than the thinnest
+  fullAt: 440, // on a smaller map the same links lie closer together: they are drawn fainter, in proportion
+  linksEvery: 3, // frames between two redrawings of a kind of link, while the nodes only drift
   linkRatio: 1.25, // the links' canvases have at most this many pixels a point
-  tail: 15, // length of the light that travels along a link, in pixels
-  // ripples: a node that is touched lights up and sends light along its links
-  fireReach: 46, // pixels around the pointer
-  fireEvery: 0.09, // seconds between two fires from pointer movement
-  fireRest: 0.7, // a node does not fire again for this long
-  spread: 6, // links a node passes its light along, at most
-  fade: 0.6, // light left after each passing on
-  hops: 3,
-  speed: 1.1, // units a second
-  mostPulses: 320,
-  glowFor: 0.9, // seconds for a node's light to die down
-  label: { size: 11, family: "'Ubuntu', 'Helvetica Neue', Arial, sans-serif", spacing: 1.3 },
+  // nodes are drawn a little larger where the map is small, to stay easy to hit
+  growBelow: 400, // radius of the left circle, in pixels, under which they grow
+  growMost: 1.5,
+  smallestNode: 1.8, // pixels
+  // activity, as on the brain behind the other pages (src/scripts/brainnet.js)
+  fireRadius: 44, // pixels around the pointer
+  fireCooldown: 0.22, // seconds between two fires from pointer movement
+  refractory: 1.15, // a node does not fire again for this long
+  hops: 4,
+  hopGain: 0.66, // what is left of the activity after each step
+  fanOut: 3, // links it travels along from each node
+  restingGap: [1.1, 2.6], // activity that starts by itself: seconds apart,
+  restingStrength: 0.9, // how strong,
+  restingHops: 5, // and how it travels (a little further than activity set off by the pointer)
+  restingGain: 0.75,
+  restingFanOut: 2,
+  travel: [0.08, 0.0026, 1.1], // seconds a link takes: at least, for each pixel, at most
+  tail: 0.45, // share of a link that is lit behind the travelling activity
+  afterglow: 0.35, // seconds a link stays lit after the activity arrived
+  dieDown: 0.55, // seconds for a node's activity to fall to about a third
+  glow: 1, // where on the colour map (CET-I2) the activity is
+  mostPulses: 400,
+  // the names of the circles, written along their lines
+  label: { size: 14, least: 10, family: "'Ubuntu', 'Helvetica Neue', Arial, sans-serif", spacing: 1.6 },
+  shortLabels: { contemporary: 'Contemporaries' }, // used where the full name would run round too much of its circle
+  labelMost: 0.5, // of the circle's line
+  dashed: { close: [5, 5] }, // circles whose line is dashed: the border is less sharp than the others
 };
-
-function mix(hex, towards, amount) {
-  const from = [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
-  return `rgb(${from.map((value, at) => Math.round(value + (towards[at] - value) * amount)).join(',')})`;
-}
 
 function element(tag, className, text) {
   const made = document.createElement(tag);
@@ -75,7 +97,15 @@ export function startPeople(root) {
     root.insertBefore(layer, canvas);
     return { canvas: layer, context: layer.getContext('2d'), stale: true };
   });
+  // The circles and their names do not change at all between two resizes:
+  // they have a canvas of their own too, drawn once.
+  const frameLayer = document.createElement('canvas');
+  frameLayer.className = 'people-links';
+  frameLayer.setAttribute('aria-hidden', 'true');
+  root.insertBefore(frameLayer, canvas);
+  const framePen = frameLayer.getContext('2d');
   const nameTag = root.querySelector('.people-name');
+  const slot = root.querySelector('.people-card-slot');
   const card = root.querySelector('.people-card');
   const list = document.querySelector('.people-list'); // the same people as plain names, under the map
   const data = JSON.parse(root.querySelector('script[type="application/json"]').textContent);
@@ -85,6 +115,9 @@ export function startPeople(root) {
 
   // STATE
   const layout = createLayout(data, data.start);
+  const CIRCLES = layout.circles;
+  // how far the map reaches from the touching point: to the left, to the right, up and down
+  const reach = { left: 2 * CIRCLES.community.r, right: 2 * CIRCLES.giant.r, half: Math.max(CIRCLES.community.r, CIRCLES.giant.r) };
   const nodes = layout.nodes;
   const links = layout.links;
   const linksOf = nodes.map(() => []);
@@ -93,19 +126,24 @@ export function startPeople(root) {
     linksOf[link.b].push(index);
   });
   // links of one kind and about one width are drawn in one go
-  const BUCKETS = 4;
+  const BUCKETS = 5;
   const bundles = [];
   links.forEach((link, index) => {
     const bucket = Math.min(BUCKETS - 1, Math.floor(((link.width - 1) / 2) * BUCKETS));
     const key = link.kind * BUCKETS + bucket;
     (bundles[key] ||= { kind: link.kind, width: 1 + ((bucket + 0.5) * 2) / BUCKETS, links: [] }).links.push(index);
   });
-  const glow = new Float32Array(nodes.length);
-  const fired = new Float32Array(nodes.length).fill(-10);
-  let pulses = [];
+  const active = new Float32Array(nodes.length); // how strongly each node is firing
+  const rest = new Float32Array(nodes.length).fill(-10); // until when each node rests
+  let pulses = []; // activity on its way along a link
+  let queue = []; // and the firing it will set off on arrival
+  let nextResting = 1.5;
   let width = 0;
   let height = 0;
-  let radius = 1; // of the largest circle, in pixels
+  let radius = 1; // of the research community's circle, in pixels
+  let originX = 0; // where the circles touch, in pixels
+  let originY = 0;
+  let grow = 1; // how much larger than to scale the nodes are drawn
   let turned = false;
   let ratio = 1;
   let linkRatio = 1;
@@ -119,22 +157,51 @@ export function startPeople(root) {
   let selected = -1;
   let press = null; // a held press: where, in the map's own lengths, and since when
   let down = null;
+  let livelyUntil = 0; // nodes moved by a press take a moment to come to rest again
   const pointer = { x: -1e4, y: -1e4, inside: false };
+  const spent = { step: 0, draw: 0, frames: 0 }; // milliseconds, for checks while developing
+
+  // THE LIGHT OF A FIRING NODE: one soft disc, drawn at whatever size is needed.
+  const fireColour = sample(SETTINGS.glow);
+  const fireSprite = document.createElement('canvas');
+  {
+    fireSprite.width = fireSprite.height = 64;
+    const pen = fireSprite.getContext('2d');
+    const gradient = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+    const [r, g, b] = fireColour;
+    const blur = 0.9;
+    const peak = 1 / (1 + 2.6 * blur * blur);
+    gradient.addColorStop(0, `rgba(${r},${g},${b},${peak})`);
+    gradient.addColorStop(Math.max(0.08, 0.62 - blur * 0.5), `rgba(${r},${g},${b},${peak * 0.92})`);
+    gradient.addColorStop(Math.min(0.98, 0.8 + blur * 0.1), `rgba(${r},${g},${b},${peak * (0.12 + blur * 0.3)})`);
+    gradient.addColorStop(1, `rgba(${r},${g},${b},0)`);
+    pen.fillStyle = gradient;
+    pen.fillRect(0, 0, 64, 64);
+  }
 
   // FROM THE MAP'S LENGTHS TO PIXELS AND BACK
-  const toScreen = (x, y) =>
-    turned ? [width / 2 - y * radius, height / 2 + x * radius] : [width / 2 + x * radius, height / 2 + y * radius];
-  const toMap = (sx, sy) =>
-    turned ? [(sy - height / 2) / radius, (width / 2 - sx) / radius] : [(sx - width / 2) / radius, (sy - height / 2) / radius];
+  const toScreen = (x, y) => (turned ? [originX - y * radius, originY + x * radius] : [originX + x * radius, originY + y * radius]);
+  const toMap = (sx, sy) => (turned ? [(sy - originY) / radius, (originX - sx) / radius] : [(sx - originX) / radius, (sy - originY) / radius]);
+  const drawn = (node) => Math.max(SETTINGS.smallestNode, node.r * radius * grow);
 
   function resize() {
     const box = root.getBoundingClientRect();
     width = Math.max(240, box.width);
     turned = width < SETTINGS.tall || window.innerHeight > window.innerWidth;
-    radius = turned ? (width - 2 * SETTINGS.edge) / 2 : (width - 2 * SETTINGS.edge) / 4;
+    const long = reach.left + reach.right;
+    const room = width - 2 * SETTINGS.edge;
+    radius = turned ? room / (2 * reach.half) : room / long;
     // on a wide screen the map is no taller than the window leaves room for
-    if (!turned) radius = Math.min(radius, Math.max(150, (window.innerHeight - 150) / 2));
-    height = Math.round((turned ? 4 : 2) * radius + 2 * SETTINGS.edge);
+    if (!turned) radius = Math.min(radius, Math.max(150, (window.innerHeight - 150) / (2 * reach.half)));
+    height = Math.round((turned ? long : 2 * reach.half) * radius + 2 * SETTINGS.edge);
+    if (turned) {
+      originX = width / 2;
+      originY = SETTINGS.edge + reach.left * radius;
+    } else {
+      originX = (width - long * radius) / 2 + reach.left * radius;
+      originY = height / 2;
+    }
+    grow = Math.min(SETTINGS.growMost, Math.max(1, Math.sqrt(SETTINGS.growBelow / radius)));
     ratio = Math.min(2, window.devicePixelRatio || 1);
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
@@ -146,36 +213,39 @@ export function startPeople(root) {
       layer.canvas.style.height = `${height}px`;
       layer.stale = true;
     }
+    frameLayer.width = canvas.width;
+    frameLayer.height = canvas.height;
+    frameLayer.style.height = `${height}px`;
+    drawCircles();
     root.toggleAttribute('data-turned', turned);
   }
 
-  // RIPPLES
-  function fire(index, strength, hop) {
-    if (clock - fired[index] < SETTINGS.fireRest) return;
-    fired[index] = clock;
-    glow[index] = Math.max(glow[index], strength);
-    if (hop >= SETTINGS.hops || strength < 0.14 || pulses.length > SETTINGS.mostPulses) return;
-    let own = linksOf[index];
-    if (own.length > SETTINGS.spread) {
-      // a few of its links, the same ones never twice in a row
-      const from = Math.floor(Math.random() * own.length);
-      const every = Math.max(1, Math.floor(own.length / SETTINGS.spread));
-      own = Array.from({ length: SETTINGS.spread }, (_, at) => own[(from + at * every) % own.length]);
-    }
-    for (const at of own) {
-      const link = links[at];
-      const to = link.a === index ? link.b : link.a;
-      const far = Math.hypot(nodes[to].x - nodes[index].x, nodes[to].y - nodes[index].y);
-      pulses.push({ link: at, from: index, to, start: clock, lasts: Math.max(0.16, far / SETTINGS.speed), strength: strength * SETTINGS.fade, hop: hop + 1 });
+  // ACTIVITY: a node fires, and the firing travels along a few of its links.
+  function fire(index, strength, hop, resting = false) {
+    if (rest[index] > clock) return;
+    active[index] = Math.max(active[index], strength);
+    rest[index] = clock + SETTINGS.refractory;
+    const next = strength * (resting ? SETTINGS.restingGain : SETTINGS.hopGain);
+    if (hop >= (resting ? SETTINGS.restingHops : SETTINGS.hops) || next < 0.1 || pulses.length > SETTINGS.mostPulses) return;
+    const targets = linksOf[index].filter((at) => rest[links[at].a === index ? links[at].b : links[at].a] <= clock);
+    while (targets.length > (resting ? SETTINGS.restingFanOut : SETTINGS.fanOut)) targets.splice(Math.floor(Math.random() * targets.length), 1);
+    const [least, each, most] = SETTINGS.travel;
+    for (const at of targets) {
+      const other = links[at].a === index ? links[at].b : links[at].a;
+      const far = Math.hypot(nodes[other].x - nodes[index].x, nodes[other].y - nodes[index].y) * radius;
+      const delay = Math.min(most, least + far * each);
+      pulses.push({ link: at, from: index, to: other, start: clock, end: clock + delay, strength });
+      queue.push({ at: clock + delay, index: other, strength: next, hop: hop + 1, resting });
     }
   }
 
-  function nodeAt(sx, sy, slack) {
+  function nodeAt(sx, sy, slack, rested = false) {
     let found = -1;
     let nearest = Infinity;
     for (let index = 0; index < nodes.length; index++) {
+      if (rested && rest[index] > clock) continue;
       const [x, y] = toScreen(nodes[index].x, nodes[index].y);
-      const far = Math.hypot(x - sx, y - sy) - nodes[index].r * radius;
+      const far = Math.hypot(x - sx, y - sy) - drawn(nodes[index]);
       if (far < slack && far < nearest) {
         nearest = far;
         found = index;
@@ -185,47 +255,66 @@ export function startPeople(root) {
   }
 
   // DRAWING
-  function circleLabel(group, alpha) {
+  function circleLabel(pen, group, alpha) {
     const circle = CIRCLES[group];
     const [cx, cy] = toScreen(circle.x, circle.y);
     const r = circle.r * radius;
     // the name sits on the line, at the top; in the turned map the lower
     // circles carry theirs at the bottom
     const below = turned && circle.x > 0;
-    const text = labels[group].toUpperCase();
-    const { size, family, spacing } = SETTINGS.label;
-    const small = Math.max(8.5, Math.min(size, radius / 19));
-    context.font = `500 ${small}px ${family}`;
-    const widths = [...text].map((letter) => context.measureText(letter).width + spacing);
-    const total = widths.reduce((sum, value) => sum + value, 0);
+    const { size, least, family, spacing } = SETTINGS.label;
+    const small = Math.max(least, Math.min(size, radius / 26));
+    pen.font = `500 ${small}px ${family}`;
+    const measure = (text) => [...text].map((letter) => pen.measureText(letter).width + spacing);
+    let text = labels[group].toUpperCase();
+    let widths = measure(text);
+    let total = widths.reduce((sum, value) => sum + value, 0);
+    if (total > SETTINGS.labelMost * TAU * r && SETTINGS.shortLabels[group]) {
+      text = SETTINGS.shortLabels[group].toUpperCase();
+      widths = measure(text);
+      total = widths.reduce((sum, value) => sum + value, 0);
+    }
     const half = total / 2 / r;
     const middle = below ? Math.PI / 2 : -Math.PI / 2;
     const colour = SETTINGS.colours[group];
     // the line, open where the name stands
-    context.beginPath();
-    context.arc(cx, cy, r, middle + half + 7 / r, middle - half - 7 / r + TAU);
-    context.strokeStyle = colour;
-    context.globalAlpha = 0.5 * alpha;
-    context.lineWidth = 1;
-    context.setLineDash([]);
-    context.stroke();
+    pen.beginPath();
+    pen.arc(cx, cy, r, middle + half + 8 / r, middle - half - 8 / r + TAU);
+    pen.strokeStyle = colour;
+    pen.globalAlpha = 0.5 * alpha;
+    pen.lineWidth = 1;
+    pen.setLineDash(SETTINGS.dashed[group] || []);
+    pen.stroke();
+    pen.setLineDash([]);
     // the name, a letter at a time along the line
-    context.globalAlpha = 0.92 * alpha;
-    context.fillStyle = colour;
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
+    pen.globalAlpha = 0.92 * alpha;
+    pen.fillStyle = colour;
+    pen.textAlign = 'center';
+    pen.textBaseline = 'middle';
     let along = -total / 2;
+    const letters = [...text];
     for (let at = 0; at < widths.length; at++) {
       const angle = middle + ((along + widths[at] / 2) / r) * (below ? -1 : 1);
-      context.save();
-      context.translate(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
-      context.rotate(angle + (below ? -Math.PI / 2 : Math.PI / 2));
-      context.fillText([...text][at], 0, 0.5);
-      context.restore();
+      pen.save();
+      pen.translate(cx + Math.cos(angle) * r, cy + Math.sin(angle) * r);
+      pen.rotate(angle + (below ? -Math.PI / 2 : Math.PI / 2));
+      pen.fillText(letters[at], 0, 0.5);
+      pen.restore();
       along += widths[at];
     }
-    context.globalAlpha = 1;
+    pen.globalAlpha = 1;
   }
+
+  function drawCircles() {
+    framePen.setTransform(ratio, 0, 0, ratio, 0, 0);
+    framePen.clearRect(0, 0, width, height);
+    for (const group of Object.keys(CIRCLES)) circleLabel(framePen, group, 1);
+  }
+
+  // How thick a link of width w (1 to 3) is drawn, in pixels, and how opaque.
+  const thinnest = () => Math.max(SETTINGS.thinnest, radius / SETTINGS.thin);
+  const thick = (w) => thinnest() * w ** SETTINGS.thicken;
+  const bold = (w) => (1 + (SETTINGS.bolder * (w - 1)) / 2) * Math.min(1, radius / SETTINGS.fullAt);
 
   // The links of one kind, on their own canvas; quieter while one node is
   // looked at, whose own links are drawn with the nodes.
@@ -237,9 +326,7 @@ export function startPeople(root) {
     pen.clearRect(0, 0, width, height);
     const points = nodes.map((node) => toScreen(node.x, node.y));
     const chosen = selected >= 0 ? selected : hovered;
-    const thin = Math.max(SETTINGS.thinnest, radius / SETTINGS.thin);
     pen.lineCap = 'butt';
-    pen.setLineDash(SETTINGS.dashes[kind].map((length) => length * Math.max(1, thin * 1.4)));
     for (const bundle of bundles) {
       if (!bundle || bundle.kind !== kind) continue;
       pen.beginPath();
@@ -249,15 +336,21 @@ export function startPeople(root) {
         pen.moveTo(points[link.a][0], points[link.a][1]);
         pen.lineTo(points[link.b][0], points[link.b][1]);
       }
-      pen.lineWidth = bundle.width * thin;
-      pen.strokeStyle = `rgba(${SETTINGS.ink}, ${SETTINGS.linkAlpha[kind] * (chosen >= 0 ? (selected >= 0 ? 0.3 : 0.6) : 1)})`;
+      pen.lineWidth = thick(bundle.width);
+      pen.setLineDash(SETTINGS.dashes[kind].map((length) => length * Math.max(1, pen.lineWidth * 0.9)));
+      const quiet = chosen >= 0 ? (selected >= 0 ? 0.3 : 0.6) : 1;
+      pen.strokeStyle = `rgba(${SETTINGS.ink}, ${Math.min(1, SETTINGS.linkAlpha[kind] * bold(bundle.width) * quiet)})`;
       pen.stroke();
     }
   }
 
   function draw() {
-    // one kind of link a frame, and at once whatever a change made stale
-    const turn = frames++ % linkLayers.length;
+    // The links follow their nodes with a small delay: while the nodes only
+    // drift, one kind is drawn again every few frames; while a press moves
+    // them, one a frame; and at once whatever a change made stale.
+    const every = press || clock < livelyUntil ? 1 : SETTINGS.linksEvery;
+    const turn = frames % every === 0 ? (frames / every) % linkLayers.length : -1;
+    frames++;
     linkLayers.forEach((layer, kind) => (layer.stale || kind === turn) && drawLinks(kind));
 
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
@@ -269,67 +362,64 @@ export function startPeople(root) {
       near[chosen] = 1;
       for (const at of linksOf[chosen]) near[links[at].a] = near[links[at].b] = 1;
     }
-    const thin = Math.max(SETTINGS.thinnest, radius / SETTINGS.thin);
-
-    for (const group of Object.keys(CIRCLES)) circleLabel(group, 1);
 
     // the links of the node that is looked at
     if (chosen >= 0) {
+      context.lineCap = 'butt';
       for (const at of linksOf[chosen]) {
         const link = links[at];
         const other = link.a === chosen ? link.b : link.a;
         context.beginPath();
         context.moveTo(points[link.a][0], points[link.a][1]);
         context.lineTo(points[link.b][0], points[link.b][1]);
-        context.setLineDash(SETTINGS.dashes[link.kind].map((length) => length * Math.max(1, thin * 1.4)));
-        context.lineWidth = link.width * thin * 1.25;
+        context.lineWidth = thick(link.width) * 1.15;
+        context.setLineDash(SETTINGS.dashes[link.kind].map((length) => length * Math.max(1, context.lineWidth * 0.9)));
         context.strokeStyle = SETTINGS.colours[nodes[other].group === 'self' ? nodes[chosen].group : nodes[other].group];
         context.globalAlpha = selected >= 0 ? 0.8 : 0.62;
         context.stroke();
       }
       context.globalAlpha = 1;
     }
-    // the light that travels
+    // activity on its way along a link
+    const [fr, fg, fb] = fireColour;
     context.setLineDash([]);
     context.lineCap = 'round';
     for (const pulse of pulses) {
-      const at = (clock - pulse.start) / pulse.lasts;
-      if (at < 0 || at > 1) continue;
       const from = points[pulse.from];
       const to = points[pulse.to];
-      const tail = Math.max(0, at - SETTINGS.tail / (Math.hypot(to[0] - from[0], to[1] - from[1]) || 1));
+      const along = Math.min(1, (clock - pulse.start) / (pulse.end - pulse.start));
+      const fade = clock > pulse.end ? Math.max(0, 1 - (clock - pulse.end) / SETTINGS.afterglow) : 1;
+      const tail = Math.max(0, along - SETTINGS.tail);
+      context.strokeStyle = `rgba(${fr},${fg},${fb},${0.75 * pulse.strength * fade})`;
+      context.lineWidth = Math.max(1.3, thick(links[pulse.link].width));
       context.beginPath();
       context.moveTo(from[0] + (to[0] - from[0]) * tail, from[1] + (to[1] - from[1]) * tail);
-      context.lineTo(from[0] + (to[0] - from[0]) * at, from[1] + (to[1] - from[1]) * at);
-      context.lineWidth = links[pulse.link].width * thin + 0.9;
-      context.strokeStyle = SETTINGS.accent;
-      context.globalAlpha = Math.min(1, pulse.strength * 1.5);
+      context.lineTo(from[0] + (to[0] - from[0]) * along, from[1] + (to[1] - from[1]) * along);
       context.stroke();
     }
-    context.globalAlpha = 1;
 
     // the nodes
     for (let index = nodes.length - 1; index >= 0; index--) {
       const node = nodes[index];
       const [x, y] = points[index];
-      const r = Math.max(2.2, node.r * radius);
-      const lit = glow[index];
+      const r = drawn(node);
       const dim = selected >= 0 && !near[index] ? 0.3 : 1;
-      if (lit > 0.02) {
-        context.beginPath();
-        context.arc(x, y, r + 3 + lit * 7, 0, TAU);
-        context.fillStyle = SETTINGS.accent;
-        context.globalAlpha = lit * 0.22 * dim;
-        context.fill();
-      }
       context.globalAlpha = dim;
       context.beginPath();
       context.arc(x, y, r, 0, TAU);
-      context.fillStyle = lit > 0.02 ? mix(SETTINGS.colours[node.group], [255, 255, 255], lit * 0.6) : SETTINGS.colours[node.group];
+      context.fillStyle = SETTINGS.colours[node.group];
       context.fill();
-      context.lineWidth = 1.2;
+      context.lineWidth = 1;
       context.strokeStyle = SETTINGS.ground;
       context.stroke();
+      if (active[index] > 0.03) {
+        const glow = r * (1.6 + active[index] * 2.4) + 5;
+        context.globalAlpha = Math.min(1, active[index] * 0.95) * dim;
+        context.globalCompositeOperation = 'lighter';
+        context.drawImage(fireSprite, x - glow, y - glow, glow * 2, glow * 2);
+        context.globalCompositeOperation = 'source-over';
+        context.globalAlpha = dim;
+      }
       if (index === 0) {
         context.beginPath();
         context.arc(x, y, r + 3, 0, TAU);
@@ -351,7 +441,7 @@ export function startPeople(root) {
     // the name under the pointer keeps to its node
     if (hovered >= 0 && hovered !== selected) {
       const [x, y] = points[hovered];
-      nameTag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - nodes[hovered].r * radius - 9)}px) translate(-50%, -100%)`;
+      nameTag.style.transform = `translate(${Math.round(x)}px, ${Math.round(y - drawn(nodes[hovered]) - 9)}px) translate(-50%, -100%)`;
     }
   }
 
@@ -362,11 +452,18 @@ export function startPeople(root) {
     if (press) about.press = { x: press.x, y: press.y, held: (clock - press.since) / 0.35 };
     const parts = dt > 0.022 ? 2 : 1;
     for (let part = 0; part < parts; part++) step(layout, dt / parts, clock, about);
-    for (let index = 0; index < glow.length; index++) glow[index] = Math.max(0, glow[index] - dt / SETTINGS.glowFor);
-    if (pulses.length) {
-      const arrived = pulses.filter((pulse) => clock - pulse.start >= pulse.lasts);
-      pulses = pulses.filter((pulse) => clock - pulse.start < pulse.lasts);
-      for (const pulse of arrived) fire(pulse.to, pulse.strength, pulse.hop);
+    const fall = Math.exp(-dt / SETTINGS.dieDown);
+    for (let index = 0; index < active.length; index++) active[index] *= fall;
+    // activity that is due, and activity that starts by itself now and then
+    if (queue.length) {
+      const due = queue.filter((event) => event.at <= clock);
+      queue = queue.filter((event) => event.at > clock);
+      for (const event of due) fire(event.index, event.strength, event.hop, event.resting);
+    }
+    pulses = pulses.filter((pulse) => pulse.end + SETTINGS.afterglow > clock);
+    if (clock > nextResting) {
+      fire(1 + Math.floor(Math.random() * (nodes.length - 1)), SETTINGS.restingStrength, 0, true);
+      nextResting = clock + SETTINGS.restingGap[0] + Math.random() * (SETTINGS.restingGap[1] - SETTINGS.restingGap[0]);
     }
     // the pointer may rest while the nodes drift under it
     if (pointer.inside && !down) hover(nodeAt(pointer.x, pointer.y, 5));
@@ -380,8 +477,13 @@ export function startPeople(root) {
     }
     const dt = Math.min(0.04, Math.max(0.001, (now - last) / 1000));
     last = now;
+    const before = performance.now();
     advance(dt);
+    const between = performance.now();
     draw();
+    spent.step += between - before;
+    spent.draw += performance.now() - between;
+    spent.frames++;
     requestAnimationFrame(frame);
   }
 
@@ -413,6 +515,29 @@ export function startPeople(root) {
     if (!running) draw();
   }
 
+  // A link that leaves the page, opened beside it so that the map stays as it is.
+  function outside(link) {
+    link.target = '_blank';
+    link.rel = 'noopener';
+    return link;
+  }
+
+  // One of the small marks beside a person's name: a link to a profile.
+  function mark(entry) {
+    const link = outside(element('a', 'people-card-mark'));
+    link.href = entry.href;
+    link.title = entry.title;
+    link.setAttribute('aria-label', entry.title);
+    const drawing = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    drawing.setAttribute('viewBox', '0 0 24 24');
+    drawing.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', data.icons[entry.icon] || data.icons.link);
+    drawing.append(path);
+    link.append(drawing);
+    return link;
+  }
+
   function fillCard(index) {
     const person = data.nodes[index];
     const about = person.card || {};
@@ -426,7 +551,14 @@ export function startPeople(root) {
     close.textContent = '×';
     close.addEventListener('click', () => select(-1));
     head.append(close);
-    card.append(head, element('h2', '', person.name));
+    const name = element('div', 'people-card-name');
+    name.append(element('h2', '', person.name));
+    if (about.links?.length) {
+      const marks = element('span', 'people-card-marks');
+      for (const entry of about.links) marks.append(mark(entry));
+      name.append(marks);
+    }
+    card.append(head, name);
     const facts = [about.years, about.about].filter(Boolean).join(' · ');
     if (facts) card.append(element('p', 'people-card-facts', facts));
     if (about.known) card.append(element('p', 'people-card-known', about.known));
@@ -436,7 +568,7 @@ export function startPeople(root) {
       const list = element('ul', 'people-card-papers');
       for (const paper of about.papers) {
         const item = element('li');
-        const link = element('a', '', paper.title);
+        const link = outside(element('a', '', paper.title));
         link.href = paper.href;
         item.append(link);
         list.append(item);
@@ -451,9 +583,8 @@ export function startPeople(root) {
         const list = element('ul', 'people-card-papers');
         for (const work of about.works) {
           const item = element('li');
-          const link = element('a', '', work.title);
+          const link = outside(element('a', '', work.title));
           link.href = work.href;
-          link.rel = 'noopener';
           item.append(link);
           list.append(item);
         }
@@ -465,30 +596,30 @@ export function startPeople(root) {
       for (const concept of person.concepts) list.append(element('li', '', concept));
       card.append(list);
     }
-    if (about.link) {
-      const link = element('a', 'people-card-link', about.link.label);
-      link.href = about.link.href;
-      link.rel = 'noopener';
-      card.append(link);
-    }
   }
 
-  // The card stands in the upper corner away from the node it describes. In
-  // the turned map there are no free corners: it stands at the top, or at the
-  // bottom when the node would be under it.
+  // On a wide screen the card stands on the other side from the node it
+  // describes, in the middle of the large circle there. In the turned map it
+  // stands at the top, or at the bottom when the node would be under it.
   function placeCard() {
     if (selected < 0) return;
     root.removeAttribute('data-card-low');
-    root.removeAttribute('data-card-side');
     if (!turned) {
-      root.setAttribute('data-card-side', nodes[selected].x <= 0 ? 'right' : 'left');
+      const circle = nodes[selected].x <= 0 ? CIRCLES.giant : CIRCLES.community;
+      const [x, y] = toScreen(circle.x, circle.y);
+      const box = card.getBoundingClientRect();
+      const halfWide = box.width / 2 + 8;
+      const halfHigh = box.height / 2 + 8;
+      slot.style.left = `${Math.round(Math.min(width - halfWide, Math.max(halfWide, x)))}px`;
+      slot.style.top = `${Math.round(Math.min(Math.max(halfHigh, height - halfHigh), Math.max(halfHigh, y)))}px`;
       return;
     }
+    slot.style.left = slot.style.top = '';
     const map = canvas.getBoundingClientRect();
     const box = card.getBoundingClientRect();
     const [x, y] = toScreen(nodes[selected].x, nodes[selected].y);
-    const reach = nodes[selected].r * radius + 26;
-    const under = map.left + x > box.left - reach && map.left + x < box.right + reach && map.top + y > box.top - reach && map.top + y < box.bottom + reach;
+    const around = drawn(nodes[selected]) + 26;
+    const under = map.left + x > box.left - around && map.left + x < box.right + around && map.top + y > box.top - around && map.top + y < box.bottom + around;
     root.toggleAttribute('data-card-low', under);
   }
 
@@ -503,7 +634,8 @@ export function startPeople(root) {
       nameTag.removeAttribute('data-on');
       list?.querySelector(`[data-person="${index}"]`)?.setAttribute('aria-pressed', 'true');
       placeCard();
-      glow[index] = 1;
+      rest[index] = -10;
+      if (!still.matches) fire(index, 1, 0);
     } else {
       card.hidden = true;
     }
@@ -522,8 +654,8 @@ export function startPeople(root) {
     place(event);
     if (press) [press.x, press.y] = toMap(pointer.x, pointer.y);
     if (event.pointerType !== 'touch' && !down) hover(nodeAt(pointer.x, pointer.y, 5));
-    if (still.matches || clock - lastFire < SETTINGS.fireEvery) return;
-    const index = nodeAt(pointer.x, pointer.y, SETTINGS.fireReach);
+    if (still.matches || press || clock - lastFire < SETTINGS.fireCooldown) return;
+    const index = nodeAt(pointer.x, pointer.y, SETTINGS.fireRadius, true);
     if (index >= 0) {
       lastFire = clock;
       fire(index, 1, 0);
@@ -541,7 +673,7 @@ export function startPeople(root) {
     if (index < 0 && !still.matches) {
       const [x, y] = toMap(pointer.x, pointer.y);
       press = { x, y, since: clock };
-      const nearby = nodeAt(pointer.x, pointer.y, 140);
+      const nearby = nodeAt(pointer.x, pointer.y, 140, true);
       if (nearby >= 0) fire(nearby, 1, 0);
     }
     if (event.pointerType !== 'touch') canvas.setPointerCapture?.(event.pointerId);
@@ -554,6 +686,7 @@ export function startPeople(root) {
       if (down.index >= 0) select(down.index === selected ? -1 : down.index);
       else if (quick) select(-1);
     }
+    if (press) livelyUntil = clock + 2;
     down = null;
     press = null;
     if (event.pointerType === 'touch') {
@@ -591,6 +724,7 @@ export function startPeople(root) {
   window.addEventListener('resize', () => {
     resize();
     draw();
+    placeCard();
   });
   new IntersectionObserver((entries) => {
     seen = entries[entries.length - 1].isIntersecting;
@@ -598,11 +732,25 @@ export function startPeople(root) {
   }).observe(canvas);
   document.addEventListener('visibilitychange', refresh);
   still.addEventListener('change', refresh);
-  document.fonts?.ready.then(() => !running && draw());
+  document.fonts?.ready.then(() => {
+    drawCircles();
+    if (!running) draw();
+  });
   refresh();
 
   // For checks while developing: the state can be read.
   if (import.meta.env.DEV) {
-    window.__people = { nodes, links, toScreen, select, pulses: () => pulses, state: () => ({ hovered, selected, turned, radius, width, height, running, press }) };
+    window.__people = {
+      nodes,
+      links,
+      circles: CIRCLES,
+      toScreen,
+      select,
+      fire,
+      pulses: () => pulses,
+      active: () => active,
+      spent,
+      state: () => ({ hovered, selected, turned, radius, width, height, running, press, grow }),
+    };
   }
 }

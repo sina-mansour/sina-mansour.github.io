@@ -1,6 +1,7 @@
 ---
 import { getCollection } from 'astro:content';
 import Base from '../../layouts/Base.astro';
+import { icons } from '../../data/icons';
 import { listedProfiles } from '../../data/site';
 import network from '../../data/network.json';
 import { link } from '../../lib/paths';
@@ -18,6 +19,21 @@ const start = settle(createLayout(network));
 // workshop writes from the publications' author lists and from public records.
 const publications = new Map((await getCollection('publications')).map((entry) => [entry.id, entry.data.title]));
 const SHOWN = 2; // publications listed on a card
+// The small marks beside a name, by the kind of link: which drawing of
+// src/data/icons.ts, and what it is called. A `scholar-search` is not a
+// profile but a search for the name among Google Scholar's profiles, offered
+// where no profile is known.
+const MARKS: Record<string, { icon: string; title: string }> = {
+  wikipedia: { icon: 'wikipedia', title: 'Wikipedia' },
+  scholar: { icon: 'googlescholar', title: 'Google Scholar' },
+  'scholar-search': { icon: 'googlescholar', title: 'Google Scholar' },
+  orcid: { icon: 'orcid', title: 'ORCID' },
+  youtube: { icon: 'youtube', title: 'YouTube' },
+  github: { icon: 'github', title: 'GitHub' },
+  blog: { icon: 'link', title: 'Blog' },
+  site: { icon: 'link', title: 'Website' },
+};
+const used = [...new Set(Object.values(MARKS).map((entry) => entry.icon))];
 // Years of long ago are not known to the year: they are marked "c.".
 const years = (born?: number, died?: number) => {
   const year = (value: number) => `${value < 1500 ? 'c. ' : ''}${value < 0 ? `${-value} BCE` : value}`;
@@ -45,12 +61,22 @@ const nodes = network.nodes.map((person) => {
       href: `https://doi.org/${work.doi}`,
     }));
   }
-  if (info.link) {
-    card.link = { href: info.link, label: info.link_label || (/wikipedia\.org/.test(info.link) ? 'Wikipedia' : 'Profile') };
+  if (info.links?.length) {
+    card.links = (info.links as { kind: string; href: string }[]).map(({ kind, href }) => ({
+      href,
+      icon: MARKS[kind]?.icon || 'link',
+      title: kind === 'scholar-search' ? `Search Google Scholar for ${person.name}` : MARKS[kind]?.title || 'Website',
+    }));
   }
   return { name: person.name, group: person.group, size: person.size, concepts: person.concepts, card };
 });
-const data = { groups: network.groups, nodes, links: network.links, start };
+const data = {
+  groups: network.groups,
+  nodes,
+  links: network.links,
+  start,
+  icons: Object.fromEntries(used.map((name) => [name, icons[name]])),
+};
 const colours: Record<string, string> = {
   close: '#70d1ff',
   coauthor: '#79d6ce',
@@ -121,8 +147,10 @@ const listed = network.groups
   </details>
 
   <p class="disclaimer section">
-    This network is not complete and likely misses many worthy mentions. Fuller lists of co-authors are
-    on <a href={scholar?.href}>Google Scholar</a> and <a href={orcid?.href}>ORCID</a>.
+    This network is not complete and likely misses many worthy mentions. It was put together partly by hand
+    and partly automatically, from the author lists and the reference lists of my publications, and is
+    incomplete by nature. Fuller lists of co-authors are on <a href={scholar?.href}>Google Scholar</a> and
+    <a href={orcid?.href}>ORCID</a>.
   </p>
 
   <script>

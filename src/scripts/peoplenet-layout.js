@@ -9,30 +9,25 @@
 // any drawing: the page runs it once when the site is built, to find where
 // the nodes come to rest, and the browser runs it from there on.
 //
-// Lengths are in units of the largest circle's radius; the touching point is
-// the origin, the left circles lie on the negative x axis.
-
-// Each circle: its centre, its radius, and the circle that is cut out of it.
-export const CIRCLES = {
-  close: { x: -1 / 3, y: 0, r: 1 / 3 },
-  coauthor: { x: -2 / 3, y: 0, r: 2 / 3, hole: 'close' },
-  community: { x: -1, y: 0, r: 1, hole: 'coauthor' },
-  contemporary: { x: 0.5, y: 0, r: 0.5 },
-  giant: { x: 1, y: 0, r: 1, hole: 'contemporary' },
-};
+// Lengths are in units of the radius of the research community's circle, the
+// largest on the left; the touching point is the origin, the left circles lie
+// on the negative x axis.
 
 export const SETTINGS = {
-  unit: 1 / 58, // radius of the owner's node; every other node is 1.5 to 3 of these
+  unit: 1 / 150, // radius of the owner's node; every other node is 1.5 to 3 of these
+  // every circle is given room for the people in it, but is never smaller than this
+  smallest: 0.3,
+  ring: 0.16, // nor is a ring thinner than this at its widest
   // links pull their ends together, by kind (shared authorship, citation, shared concepts)
   pull: [1.2, 0.8, 1.1],
-  pullToOwner: 0.5, // a link to the owner counts this much; only its strength beyond the circle's usual acts
+  pullToOwner: 0.2, // a link to the owner counts this much; only its strength beyond the circle's usual acts
   shared: 1, // a node with many links feels each of them less: divided by links to this power
   slack: 0.05, // a link does not pull when its ends are this close, beyond their sizes
   stretch: 0.14, // nor harder than a link stretched by this much: long links do not rule
   across: 0.1, // a link between two circles pulls this much of one inside a circle
   // nodes of one circle push one another apart, which spreads them over it;
   // how far the push reaches follows from the room each node of the circle has
-  push: 0.1,
+  push: 0.2,
   pushMost: 30, // the push grows steeply as two nodes near, up to this many times `push`
   spreadFirst: 0.08, // the share of the push that acts while the nodes first find their groups
   reach: 2.6, // times the distance between neighbours, were the circle evenly filled
@@ -40,7 +35,7 @@ export const SETTINGS = {
   apart: 9, // and any two nodes that touch are pushed apart, hard
   gapBetween: 0.008, // room kept between two nodes
   // nodes near an empty patch that is much larger than the usual drift into it
-  gap: 2.4,
+  gap: 5,
   gapGrid: 0.05, // spacing of the points at which emptiness is measured
   gapEvery: 5, // measured every so many steps
   gapFrom: 1.35, // a patch counts when it is this many times the usual
@@ -74,22 +69,45 @@ function numbers(seed) {
   };
 }
 
+// The five circles: for each its centre, its radius, and the circle that is
+// cut out of it. Their sizes follow from who stands in them: every node asks
+// for room in proportion to its own area, so that all five are filled alike.
+// The research community's circle has radius 1 and the others are measured
+// against it.
+export function makeCircles(data) {
+  const room = { close: 0, coauthor: 0, community: 0, contemporary: 0, giant: 0 };
+  for (const node of data.nodes) if (node.group in room) room[node.group] += node.size ** 2;
+  const left = room.close + room.coauthor + room.community || 1;
+  const { smallest, ring } = SETTINGS;
+  const close = Math.min(1 - ring, Math.max(smallest, Math.sqrt(room.close / left)));
+  const coauthor = Math.min(1 - ring / 2, Math.max(close + ring / 2, Math.sqrt((room.close + room.coauthor) / left)));
+  const contemporary = Math.max(smallest, Math.sqrt(room.contemporary / left));
+  const giant = Math.max(contemporary + ring / 2, Math.sqrt(contemporary ** 2 + room.giant / left));
+  return {
+    close: { x: -close, y: 0, r: close },
+    coauthor: { x: -coauthor, y: 0, r: coauthor, hole: 'close' },
+    community: { x: -1, y: 0, r: 1, hole: 'coauthor' },
+    contemporary: { x: contemporary, y: 0, r: contemporary },
+    giant: { x: giant, y: 0, r: giant, hole: 'contemporary' },
+  };
+}
+
 // How deep a point lies inside the area of a group: the distance to the
 // nearest border, negative outside.
-export function depth(group, x, y) {
-  const circle = CIRCLES[group];
+export function depth(circles, group, x, y) {
+  const circle = circles[group];
   let deep = circle.r - Math.hypot(x - circle.x, y - circle.y);
   if (circle.hole) {
-    const hole = CIRCLES[circle.hole];
+    const hole = circles[circle.hole];
     deep = Math.min(deep, Math.hypot(x - hole.x, y - hole.y) - hole.r);
   }
   return deep;
 }
 
 // Move a node back inside its area, at least `margin` from every border.
-function keepInside(node, margin) {
-  const circle = CIRCLES[node.group];
-  const hole = circle.hole && CIRCLES[circle.hole];
+function keepInside(circles, node, margin) {
+  const circle = circles[node.group];
+  const hole = circle.hole && circles[circle.hole];
   for (let round = 0; round < 3; round++) {
     let dx = node.x - circle.x;
     let dy = node.y - circle.y;
@@ -117,6 +135,7 @@ function keepInside(node, margin) {
 // (the same places every time).
 export function createLayout(data, start) {
   const random = numbers(20261228);
+  const circles = makeCircles(data);
   const nodes = data.nodes.map((entry, index) => {
     const node = { index, group: entry.group, r: SETTINGS.unit * entry.size, x: 0, y: 0, vx: 0, vy: 0, gx: 0, gy: 0, tx: 0, ty: 0 };
     if (entry.group === 'self') return node;
@@ -124,11 +143,11 @@ export function createLayout(data, start) {
       [node.x, node.y] = start[index];
       return node;
     }
-    const circle = CIRCLES[entry.group];
+    const circle = circles[entry.group];
     for (let tries = 0; tries < 400; tries++) {
       node.x = circle.x + (random() * 2 - 1) * circle.r;
       node.y = circle.y + (random() * 2 - 1) * circle.r;
-      if (depth(entry.group, node.x, node.y) > node.r + SETTINGS.wallWidth) break;
+      if (depth(circles, entry.group, node.x, node.y) > node.r + SETTINGS.wallWidth) break;
     }
     return node;
   });
@@ -146,24 +165,24 @@ export function createLayout(data, start) {
   // node of the group could stand. The rings narrow to nothing where the
   // circles touch, and no node fits into those tips.
   const samples = {};
-  for (const group of Object.keys(CIRCLES)) {
-    const circle = CIRCLES[group];
+  for (const group of Object.keys(circles)) {
+    const circle = circles[group];
     const points = [];
     const space = SETTINGS.gapGrid;
     const sizes = (members[group] || []).map((node) => node.r).sort((a, b) => a - b);
     const fits = (sizes[Math.floor(sizes.length / 2)] || SETTINGS.unit * 2) + SETTINGS.wallWidth;
     for (let row = 0, y = circle.y - circle.r; y <= circle.y + circle.r; y += space * 0.866, row++) {
       for (let x = circle.x - circle.r + (row % 2 ? space / 2 : 0); x <= circle.x + circle.r; x += space) {
-        if (depth(group, x, y) > fits) points.push([x, y]);
+        if (depth(circles, group, x, y) > fits) points.push([x, y]);
       }
     }
     samples[group] = points;
   }
   // How far the push between the nodes of each circle reaches.
   const reach = {};
-  for (const group of Object.keys(CIRCLES)) {
-    const circle = CIRCLES[group];
-    const area = Math.PI * (circle.r ** 2 - (circle.hole ? CIRCLES[circle.hole].r ** 2 : 0));
+  for (const group of Object.keys(circles)) {
+    const circle = circles[group];
+    const area = Math.PI * (circle.r ** 2 - (circle.hole ? circles[circle.hole].r ** 2 : 0));
     const between = Math.sqrt(area / Math.max(1, (members[group] || []).length));
     reach[group] = Math.min(SETTINGS.farthest, SETTINGS.reach * between);
   }
@@ -184,13 +203,13 @@ export function createLayout(data, start) {
     const entry = usual[nodes[link.a || link.b].group];
     link.more = link.width - entry.sum / entry.count;
   }
-  return { nodes, links, samples, members, reach, steps: 0 };
+  return { circles, nodes, links, samples, members, reach, steps: 0 };
 }
 
 // Find, in every group, the emptiest patches; nodes around a patch that is
 // much emptier than usual are given a pull towards it until the next measure.
 function measureGaps(layout) {
-  for (const group of Object.keys(CIRCLES)) {
+  for (const group of Object.keys(layout.circles)) {
     const nodes = layout.members[group] || [];
     for (const node of nodes) node.tx = node.ty = 0;
     if (nodes.length < 2) continue;
@@ -301,7 +320,7 @@ export function step(layout, dt, time, about = {}) {
 
   for (let i = 1; i < nodes.length; i++) {
     const node = nodes[i];
-    const circle = CIRCLES[node.group];
+    const circle = layout.circles[node.group];
     // the walls
     const reach = node.r + S.wallWidth;
     let dx = node.x - circle.x;
@@ -313,7 +332,7 @@ export function step(layout, dt, time, about = {}) {
       ay[i] -= (dy / far) * S.wall * (1 - room / reach);
     }
     if (circle.hole) {
-      const hole = CIRCLES[circle.hole];
+      const hole = layout.circles[circle.hole];
       dx = node.x - hole.x;
       dy = node.y - hole.y;
       far = Math.hypot(dx, dy) || 1e-9;
@@ -368,7 +387,7 @@ export function step(layout, dt, time, about = {}) {
     node.x += node.vx * dt;
     node.y += node.vy * dt;
     // whatever the forces did, a node is never outside its area
-    keepInside(node, node.r + 0.004);
+    keepInside(layout.circles, node, node.r + 0.004);
   }
 }
 

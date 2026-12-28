@@ -1368,11 +1368,15 @@ main {
   align-items: flex-start;
   pointer-events: none;
 }
-.people[data-card-side='left'] .people-card-slot {
-  justify-content: flex-start;
-}
-.people[data-card-side='right'] .people-card-slot {
-  justify-content: flex-end;
+/* On a wide screen the whole map is in sight, and the card stands in the
+   middle of the large circle away from the chosen node: the script says where. */
+.people:not([data-turned]) .people-card-slot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: auto;
+  display: block;
+  transform: translate(-50%, -50%);
 }
 .people[data-card-low] .people-card-slot {
   order: 2;
@@ -1382,8 +1386,8 @@ main {
 }
 .people-card {
   flex: none;
-  width: min(350px, calc(100% - 20px));
-  max-height: min(64vh, 440px);
+  width: min(400px, calc(100vw - 2 * var(--pad) - 4px));
+  max-height: min(64vh, 460px);
   overflow: auto;
   padding: 12px 18px 16px;
   border: 1px solid var(--line);
@@ -1420,9 +1424,44 @@ main {
 .people-card-close:hover {
   color: var(--ink);
 }
-.people-card h2 {
+/* The name, and beside it small marks that lead to the person's profiles. */
+.people-card-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
   margin: 2px 0 4px;
+}
+.people-card h2 {
+  margin: 0;
   font-size: 1.45rem;
+}
+.people-card-marks {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.people-card-mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--soft);
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease;
+}
+.people-card-mark:hover,
+.people-card-mark:focus-visible {
+  border-color: var(--c, var(--accent));
+  color: var(--c, var(--accent));
+}
+.people-card-mark svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
 }
 .people-card p {
   margin: 0 0 6px;
@@ -1464,11 +1503,6 @@ main {
   border: 1px solid var(--line);
   color: var(--soft);
   font-size: 0.8rem;
-}
-.people-card-link {
-  display: inline-block;
-  margin-top: 12px;
-  font-size: 0.92rem;
 }
 /* Under the map: what the three kinds of line mean. */
 .people-legend {
@@ -1533,6 +1567,11 @@ main {
 .people-list button[aria-pressed='true'] {
   border-color: var(--c, var(--accent));
   color: var(--ink);
+}
+@media (min-width: 1100px) {
+  .people-card {
+    width: 460px;
+  }
 }
 @media (max-width: 640px) {
   .people {

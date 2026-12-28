@@ -1,11 +1,12 @@
 // ICONS: the marks shown next to profile links, as the path of a 24 by 24
 // drawing each.
 //
-// The marks of Google Scholar, ORCID, GitHub, X and Bluesky are from Simple
-// Icons (https://simpleicons.org, CC0 1.0). The marks themselves are
-// trademarks of their owners and are used here only to point to the lead's
-// accounts on those services. `profile`, `mail` and `link` (an arrow leaving
-// a box, for a link to another site) are plain drawings made for this site.
+// The marks of Google Scholar, ORCID, GitHub, X, Bluesky and YouTube are from
+// Simple Icons (https://simpleicons.org, CC0 1.0). The marks themselves are
+// trademarks of their owners and are used here only to point to accounts and
+// pages on those services. `profile`, `mail`, `link` (an arrow leaving a box,
+// for a link to another site) and `wikipedia` (a plain letter W) are plain
+// drawings made for this site.
 
 export const icons: Record<string, string> = {
   googlescholar:
@@ -17,6 +18,9 @@ export const icons: Record<string, string> = {
   x: 'M14.234 10.162 22.977 0h-2.072l-7.591 8.824L7.251 0H.258l9.168 13.343L.258 24H2.33l8.016-9.318L16.749 24h6.993zm-2.837 3.299-.929-1.329L3.076 1.56h3.182l5.965 8.532.929 1.329 7.754 11.09h-3.182z',
   bluesky:
     'M5.202 2.857C7.954 4.922 10.913 9.11 12 11.358c1.087-2.247 4.046-6.436 6.798-8.501C20.783 1.366 24 .213 24 3.883c0 .732-.42 6.156-.667 7.037-.856 3.061-3.978 3.842-6.755 3.37 4.854.826 6.089 3.562 3.422 6.299-5.065 5.196-7.28-1.304-7.847-2.97-.104-.305-.152-.448-.153-.327 0-.121-.05.022-.153.327-.568 1.666-2.782 8.166-7.847 2.97-2.667-2.737-1.432-5.473 3.422-6.3-2.777.473-5.899-.308-6.755-3.369C.42 10.04 0 4.615 0 3.883c0-3.67 3.217-2.517 5.202-1.026',
+  youtube:
+    'M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z',
+  wikipedia: 'M1.5 5h3.3l3 9.6L10.9 5h2.2l3.1 9.6 3-9.6h3.3l-4.9 14h-2.6L12 10.1 9 19H6.4L1.5 5z',
   profile:
     'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2.25c-4.4 0-8.25 2.2-8.25 5.25V21h16.5v-1.5c0-3.05-3.85-5.25-8.25-5.25z',
   link: 'M13.5 3H21v7.5h-2.2V6.76l-8.02 8.02-1.56-1.56 8.02-8.02H13.5V3zM4 6.5h6.5v2.2H6.2v9.1h9.1v-4.3h2.2V20H4V6.5z',
