@@ -77,7 +77,7 @@ function existingFolders() {
 // FORWARDED ADDRESSES: pages that only send the visitor on (the earlier list
 // pages, and any address named under `redirect_from` in an entry's front
 // matter). They are built, but left out of the sitemap.
-const forwarded = new Set(['/cv', '/publications', '/talks', '/teaching', '/resume']);
+const forwarded = new Set(['/cv', '/publications', '/talks', '/teaching', '/resume', '/sitemap']);
 for (const folder of ['_publications', '_talks']) {
   for (const file of readdirSync(folder, { recursive: true })) {
     if (!String(file).endsWith('.md')) continue;
