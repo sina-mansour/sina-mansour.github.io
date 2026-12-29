@@ -1,0 +1,24 @@
+---
+// FORWARD: a small page at an old address that sends the visitor to the new one.
+import { link } from '../lib/paths';
+interface Props {
+  to: string;
+}
+const { to } = Astro.props;
+const target = new URL(to, Astro.site).href;
+const there = link(to);
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>This page has moved</title>
+    <link rel="canonical" href={target} />
+    <meta http-equiv="refresh" content={`0; url=${there}`} />
+    <meta name="robots" content="noindex" />
+  </head>
+  <body>
+    <p>This page has moved to <a href={there}>{target}</a>.</p>
+  </body>
+</html>

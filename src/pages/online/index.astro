@@ -1,0 +1,41 @@
+---
+import Base from '../../layouts/Base.astro';
+import Icon from '../../components/Icon.astro';
+import { listedProfiles, site } from '../../data/site';
+---
+
+<Base
+  title="Online"
+  description="Where to find Sina Mansour L. online, and how to get in touch: Google Scholar, ORCID, GitHub and other profiles, and email."
+>
+  <div class="page-head">
+    <h1>Online</h1>
+    <p>Profiles and accounts elsewhere, and how to get in touch.</p>
+  </div>
+
+  <ul class="rows accounts">
+    {
+      listedProfiles.map((profile) => (
+        <li>
+          <a class="label" href={profile.href} rel="me noopener">
+            <Icon name={profile.icon} />
+            {profile.name}
+          </a>
+          <p class="muted">{profile.handle}</p>
+        </li>
+      ))
+    }
+  </ul>
+
+  <section class="section" id="contact">
+    <div class="section-head">
+      <h2>Get in touch</h2>
+    </div>
+    <p class="contact">
+      <Icon name="mail" />
+      If you have a question, an idea to share or a collaboration in mind, I’d love to hear from you.
+      <br />
+      You can reach me at <span class="address">{site.contact}</span>.
+    </p>
+  </section>
+</Base>

@@ -1,0 +1,233 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { allItems, kindLabels, monthYear, plain } from '../../lib/content';
+import { site } from '../../data/site';
+import { link } from '../../lib/paths';
+
+const written = (await getCollection('about')).sort((a, b) => a.data.order - b.data.order);
+const rendered = await Promise.all(
+  written.map(async (entry) => ({ id: entry.id, title: entry.data.title, Content: (await render(entry)).Content })),
+);
+const items = await allItems();
+const publications = items.filter((item) => item.collection === 'publications');
+// Talks, posters and workshops given at meetings: the talks collection.
+const presented = items.filter((item) => item.collection === 'talks');
+// Teaching: the teaching collection, and workshops given at meetings.
+const taughtAtMeetings = presented.filter((item) => item.kind === 'workshop');
+const teaching = [
+  ...(await getCollection('teaching')).map((entry) => ({
+    href: `/teaching/${entry.id}`,
+    title: plain(entry.data.title),
+    venue: plain(entry.data.venue),
+    date: entry.data.date,
+    year: entry.data.date.getUTCFullYear(),
+  })),
+  ...taughtAtMeetings,
+].sort((a, b) => b.date.getTime() - a.date.getTime());
+
+// Long lists are shown year by year, newest first.
+function byYear<T extends { year: number }>(list: T[]) {
+  const years = [...new Set(list.map((entry) => entry.year))].sort((a, b) => b - a);
+  return years.map((year) => ({ year, entries: list.filter((entry) => entry.year === year) }));
+}
+
+const sections = [
+  ...rendered.map((section) => ({ id: section.id, title: section.title, count: undefined as number | undefined })),
+  { id: 'publications', title: 'Publications', count: publications.length },
+  { id: 'talks', title: 'Talks and conferences', count: presented.length },
+  { id: 'teaching', title: 'Teaching', count: teaching.length },
+];
+---
+
+<Base
+  title="About"
+  description="Career, service, awards, software, publications, talks and teaching of Sina Mansour L., with the CV to download."
+>
+  <div class="page-head">
+    <h1>About</h1>
+  </div>
+
+  <div class="about" data-about>
+    <nav class="about-nav" aria-label="Sections">
+      <ul>
+        {sections.map((section) => <li><a href={`#${section.id}`}>{section.title}</a></li>)}
+      </ul>
+      <a class="download" href={link(site.cv)}>Download CV</a>
+    </nav>
+
+    <div>
+      {
+        rendered.map((section, index) => (
+          <details class="fold" name="about" id={section.id} open={index === 0}>
+            <summary>{section.title}</summary>
+            <div class="fold-body">
+              <section.Content />
+            </div>
+          </details>
+        ))
+      }
+
+      <details class="fold" name="about" id="publications">
+        <summary>Publications <span class="n">{publications.length}</span></summary>
+        <div class="fold-body">
+          <ul class="by-year">
+            {
+              byYear(publications).map((group) => (
+                <li>
+                  <span class="yr">{group.year}</span>
+                  <ul>
+                    {group.entries.map((item) => (
+                      <li>
+                        <a href={link(item.href)}>{item.title}</a>
+                        <span class="muted"> · {item.venue}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))
+            }
+          </ul>
+          <p class="more"><a href={link('/research/')}>Search and filter the publications</a></p>
+        </div>
+      </details>
+
+      <details class="fold" name="about" id="talks">
+        <summary>Talks and conferences <span class="n">{presented.length}</span></summary>
+        <div class="fold-body">
+          <ul class="by-year">
+            {
+              byYear(presented).map((group) => (
+                <li>
+                  <span class="yr">{group.year}</span>
+                  <ul>
+                    {group.entries.map((item) => (
+                      <li>
+                        <a href={link(item.href)}>{item.title}</a>
+                        <span class="muted"> · {kindLabels[item.kind].one}, {item.venue}, {monthYear(item.date)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))
+            }
+          </ul>
+          <p class="more"><a href={link('/research/?kind=talk')}>Search and filter the talks, posters and workshops</a></p>
+        </div>
+      </details>
+
+      <details class="fold" name="about" id="teaching">
+        <summary>Teaching <span class="n">{teaching.length}</span></summary>
+        <div class="fold-body">
+          <ul class="by-year">
+            {
+              byYear(teaching).map((group) => (
+                <li>
+                  <span class="yr">{group.year}</span>
+                  <ul>
+                    {group.entries.map((entry) => (
+                      <li>
+                        <a href={link(entry.href)}>{entry.title}</a>
+                        <span class="muted"> · {entry.venue}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))
+            }
+          </ul>
+          <p class="more"><a href={link('/resources/#education')}>Courses and tutorials with their material</a></p>
+        </div>
+      </details>
+    </div>
+  </div>
+</Base>
+
+<script>
+  // ABOUT: the list on the left opens one section on the right, and the
+  // others close. Opening and closing are animated: a section's body grows
+  // from nothing or shrinks to it. Without scripts the browser does the same
+  // at once (the sections share a name).
+  function setUp() {
+    const root = document.querySelector<HTMLElement>('[data-about]');
+    if (!root || root.dataset.ready) return;
+    root.dataset.ready = 'true';
+    const folds = [...root.querySelectorAll<HTMLDetailsElement>('details.fold')];
+    const links = [...root.querySelectorAll<HTMLAnchorElement>('.about-nav ul a')];
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+    // With the shared name the browser would close the others at once.
+    for (const fold of folds) fold.removeAttribute('name');
+
+    const mark = () => {
+      const open = folds.find((fold) => fold.open && !fold.hasAttribute('data-closing'));
+      for (const link of links) {
+        if (open && link.hash === `#${open.id}`) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      }
+    };
+    // Grow or shrink a section's body; long sections take a little longer.
+    const slide = (fold: HTMLDetailsElement, open: boolean) => {
+      const body = fold.querySelector<HTMLElement>('.fold-body');
+      if (!body || still.matches) {
+        fold.open = open;
+        return Promise.resolve();
+      }
+      if (open) fold.open = true;
+      else fold.setAttribute('data-closing', '');
+      const height = body.offsetHeight;
+      const frames = [
+        { height: '0px', opacity: 0, paddingTop: '0px', paddingBottom: '0px' },
+        { height: `${height}px`, opacity: 1 },
+      ];
+      body.style.overflow = 'hidden';
+      const run = body.animate(open ? frames : [...frames].reverse(), {
+        duration: Math.min(520, 240 + height * 0.18),
+        easing: 'cubic-bezier(0.3, 0.7, 0.2, 1)',
+      });
+      return run.finished.then(() => {
+        body.style.overflow = '';
+        if (!open) {
+          fold.open = false;
+          fold.removeAttribute('data-closing');
+        }
+      });
+    };
+    const openFold = (id: string, animated = true) => {
+      const fold = folds.find((candidate) => candidate.id === id);
+      if (!fold) return;
+      if (!animated) {
+        for (const other of folds) other.open = other === fold;
+        mark();
+        return;
+      }
+      const moves = folds
+        .filter((other) => other !== fold && other.open && !other.hasAttribute('data-closing'))
+        .map((other) => slide(other, false));
+      if (!fold.open) moves.push(slide(fold, true));
+      mark();
+      // Closing a long section above can leave the opened one out of view.
+      Promise.all(moves).then(() => {
+        if (fold.getBoundingClientRect().top < 60) fold.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
+      });
+    };
+
+    for (const link of links) {
+      link.addEventListener('click', (event) => {
+        event.preventDefault();
+        openFold(link.hash.slice(1));
+        history.replaceState(history.state, '', link.hash);
+      });
+    }
+    for (const fold of folds) {
+      fold.querySelector('summary')?.addEventListener('click', (event) => {
+        event.preventDefault();
+        if (fold.hasAttribute('data-closing')) return;
+        if (fold.open) slide(fold, false).then(mark);
+        else openFold(fold.id);
+      });
+    }
+    if (location.hash) openFold(location.hash.slice(1), false);
+    mark();
+  }
+  document.addEventListener('astro:page-load', setUp);
+</script>

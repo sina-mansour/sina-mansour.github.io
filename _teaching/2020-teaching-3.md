@@ -1,5 +1,5 @@
 ---
-title: "Tutor for &quot;OHBM Brainhack 2020&quot;"
+title: "TrainTrack tutoring at OHBM Brainhack 2020: git, good coding practices and containers"
 collection: teaching
 type: "Hackathon"
 permalink: /teaching/2020-teaching-3

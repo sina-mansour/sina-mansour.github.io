@@ -1,0 +1,27 @@
+---
+import { getCollection } from 'astro:content';
+import Entry from '../../components/Entry.astro';
+import Forward from '../../layouts/Forward.astro';
+import { allItems, forwards } from '../../lib/content';
+
+export async function getStaticPaths() {
+  const entries = await getCollection('talks');
+  const items = await allItems();
+  return [
+    ...entries.map((entry) => ({
+      params: { id: entry.id },
+      props: { entry, tags: items.find((item) => item.collection === 'talks' && item.id === entry.id)?.tags },
+    })),
+    ...forwards(entries, '/talks/').map(({ from, to }) => ({ params: { id: from }, props: { to } })),
+  ];
+}
+const { entry, tags, to } = Astro.props;
+---
+
+{
+  to ? (
+    <Forward to={to} />
+  ) : (
+    <Entry entry={entry} kind={entry.data.type} tags={tags} back={{ href: '/research/', label: 'All research' }} />
+  )
+}

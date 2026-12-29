@@ -1,0 +1,14 @@
+---
+// ICON: one of the small marks of src/data/icons.ts, drawn in the colour of the text around it.
+import { icons } from '../data/icons';
+
+interface Props {
+  name: string;
+}
+const { name } = Astro.props;
+const path = icons[name] || icons.profile;
+---
+
+<svg class="icon" viewBox="0 0 24 24" width="1em" height="1em" aria-hidden="true" focusable="false">
+  <path d={path} fill="currentColor"></path>
+</svg>

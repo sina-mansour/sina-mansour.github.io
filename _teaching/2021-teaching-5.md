@@ -1,5 +1,5 @@
 ---
-title: "Talk on &quot;Introduction to Data Analytics & Machine Learning&quot;"
+title: "Introduction to Data Analytics & Machine Learning"
 collection: teaching
 type: "Workshop"
 permalink: /teaching/2021-teaching-5

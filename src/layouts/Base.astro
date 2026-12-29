@@ -1,0 +1,221 @@
+---
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { ClientRouter } from 'astro:transitions';
+import { getImage } from 'astro:assets';
+import coinFace from '../assets/coin-face.webp';
+import coinBrain from '../assets/coin-brain.webp';
+// Fonts are served from the site itself: the Latin and extended Latin parts of each.
+import '@fontsource/gentium-book-plus/latin-400.css';
+import '@fontsource/gentium-book-plus/latin-ext-400.css';
+import '@fontsource/gentium-book-plus/latin-400-italic.css';
+import '@fontsource/gentium-book-plus/latin-ext-400-italic.css';
+import '@fontsource/gentium-book-plus/latin-700.css';
+import '@fontsource/gentium-book-plus/latin-ext-700.css';
+import '@fontsource/ubuntu/latin-300.css';
+import '@fontsource/ubuntu/latin-ext-300.css';
+import '@fontsource/ubuntu/latin-300-italic.css';
+import '@fontsource/ubuntu/latin-ext-300-italic.css';
+import '@fontsource/ubuntu/latin-400.css';
+import '@fontsource/ubuntu/latin-ext-400.css';
+import '@fontsource/ubuntu/latin-500.css';
+import '@fontsource/ubuntu/latin-ext-500.css';
+import '@fontsource/ubuntu-mono/latin-400.css';
+import '@fontsource/ubuntu-mono/latin-ext-400.css';
+import '../styles/global.css';
+import { site, menu, homeProfiles } from '../data/site';
+import { bare, link } from '../lib/paths';
+
+interface Props {
+  title?: string;
+  description?: string;
+  image?: string;
+  type?: 'website' | 'article';
+}
+
+const { title, description = site.description, type = 'website' } = Astro.props;
+const pageTitle = title ? `${title} · ${site.name}` : `${site.name} · computational neuroscience`;
+// The address as visitors see it: entries have no ending, tabs end with a slash.
+let pathname = bare(Astro.url.pathname).replace(/\.html$/, '');
+if (!pathname.endsWith('/') && !/^\/(publication|talks|teaching)\/./.test(pathname) && pathname !== '/404') {
+  pathname += '/';
+}
+// Three kinds of page: the home page, where the background shows most; the
+// Network page, which has a map of its own and no brain behind it; the rest.
+const pageKind = (path: string) => (path === '/' ? 'home' : path.startsWith('/network') ? 'network' : 'inner');
+const address = new URL(pathname, Astro.site).href;
+// The image a page is shared with: its own, under images/share/ and named
+// after its address (home.jpg for the home page), where there is one. They
+// are drawn by a script outside this repository, for every tab and entry.
+const shareName = pathname === '/' ? 'home' : pathname.replace(/^\/|\/$/g, '');
+const ownImage = `/images/share/${shareName}.jpg`;
+const image =
+  Astro.props.image || (existsSync(path.join(process.cwd(), ownImage)) ? ownImage : site.shareImage);
+const imageAddress = new URL(image, Astro.site).href;
+// The logo is a coin: the two pictures are its sides (see src/scripts/coin.js).
+const face = await getImage({ src: coinFace, width: 120 });
+const brain = await getImage({ src: coinBrain, width: 120 });
+---
+
+<!doctype html>
+<html lang="en" transition:animate="none" data-page={pageKind(pathname)}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={address} />
+    <meta property="og:site_name" content={site.name} />
+    <meta property="og:type" content={type} />
+    <meta property="og:title" content={title || site.name} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={address} />
+    <meta property="og:image" content={imageAddress} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title || site.name} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={imageAddress} />
+    <link rel="icon" type="image/png" sizes="32x32" href={link('/images/favicon-32x32.png')} transition:persist="icon-32" />
+    <link rel="icon" type="image/png" sizes="16x16" href={link('/images/favicon-16x16.png')} transition:persist="icon-16" />
+    <link rel="apple-touch-icon" sizes="180x180" href={link('/images/apple-touch-icon.png')} />
+    <link rel="alternate" type="application/rss+xml" title={site.name} href={link('/feed.xml')} />
+    <link rel="sitemap" href={link('/sitemap-index.xml')} />
+    <ClientRouter />
+  </head>
+  <body>
+    <canvas id="ground" aria-hidden="true" transition:persist="ground"></canvas>
+    <canvas id="net" aria-hidden="true" transition:persist="net"></canvas>
+
+    <header class="bar" transition:persist="bar">
+      <div class="bar-inner">
+        <a class="wordmark" href={link('/')}>
+          <span class="coin" aria-hidden="true">
+            <span class="coin-turn">
+              <img class="coin-side" src={face.src} alt="" width="40" height="40" />
+              <img class="coin-side coin-back" src={brain.src} alt="" width="40" height="40" />
+            </span>
+          </span>
+          {site.name}
+        </a>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+        <nav aria-label="Main">
+          <ul class="menu" id="menu">
+            {menu.map((entry) => <li><a href={link(entry.href)} data-tab={entry.href}>{entry.label}</a></li>)}
+          </ul>
+          <span class="menu-marker" aria-hidden="true"></span>
+        </nav>
+      </div>
+    </header>
+
+    <main data-pagefind-body>
+      <slot />
+    </main>
+
+    <footer class="foot">
+      <div class="foot-inner">
+        <span>© {new Date().getFullYear()} {site.name}</span>
+        <span class="foot-links">
+          {homeProfiles.map((profile) => <a href={profile.href} rel="me noopener">{profile.name}</a>)}
+          <a href={link('/feed.xml')}>RSS</a>
+        </span>
+      </div>
+    </footer>
+
+    <script>
+      import { startNetwork } from '../scripts/brainnet.js';
+      import { startGround } from '../scripts/ground.js';
+      import { startWaves } from '../scripts/waves.js';
+      import { startCoin } from '../scripts/coin.js';
+      import { bare } from '../lib/paths';
+
+      // BACKGROUND: started once; the two canvases are carried from page to page.
+      startGround(document.getElementById('ground'));
+      startNetwork(document.getElementById('net'));
+      // The waves behind pictures, and the coin of the logo, which turns to
+      // its other side every few seconds, in the bar and in the browser's tab.
+      startWaves();
+      startCoin();
+
+      // MENU: mark the tab that holds the current page, slide the line under
+      // it, and close the menu after a move.
+      const tabFor = (path: string) => {
+        if (path.startsWith('/publication') || path.startsWith('/talks')) return '/research/';
+        if (path.startsWith('/teaching') || path.startsWith('/cv')) return '/about/';
+        return path === '/' ? '/' : `/${path.split('/')[1]}/`;
+      };
+      const marker = document.querySelector<HTMLElement>('.menu-marker');
+      const placeMarker = () => {
+        const current = document.querySelector<HTMLElement>('.menu a[aria-current="page"]');
+        const frame = marker?.parentElement;
+        if (!marker || !frame) return;
+        if (!current || !current.offsetParent) {
+          marker.style.opacity = '0';
+          return;
+        }
+        const from = frame.getBoundingClientRect();
+        const to = current.getBoundingClientRect();
+        marker.style.opacity = '1';
+        marker.style.width = `${to.width}px`;
+        marker.style.transform = `translate(${to.left - from.left}px, ${to.bottom - from.top - 2}px)`;
+        // The first placement is not a move, so it is not animated.
+        requestAnimationFrame(() => marker.setAttribute('data-placed', ''));
+      };
+      const markMenu = (path = bare(location.pathname)) => {
+        const current = tabFor(path);
+        document.querySelectorAll<HTMLAnchorElement>('.menu a').forEach((link) => {
+          if (link.dataset.tab === current) link.setAttribute('aria-current', 'page');
+          else link.removeAttribute('aria-current');
+        });
+        placeMarker();
+      };
+      const closeMenu = () => {
+        document.getElementById('menu')?.removeAttribute('data-open');
+        document.querySelector('.menu-toggle')?.setAttribute('aria-expanded', 'false');
+      };
+      document.addEventListener('astro:page-load', () => {
+        markMenu();
+        closeMenu();
+      });
+      window.addEventListener('resize', placeMarker);
+      document.fonts?.ready.then(placeMarker);
+      document.querySelector('.menu-toggle')?.addEventListener('click', (event) => {
+        const list = document.getElementById('menu');
+        const open = list?.toggleAttribute('data-open');
+        (event.currentTarget as HTMLElement).setAttribute('aria-expanded', String(Boolean(open)));
+      });
+
+      // LINKS THAT LEAVE THE SITE open in a new tab, so that the site stays
+      // open behind them. A link marked `data-same-tab` is left alone.
+      const outward = () => {
+        document.querySelectorAll<HTMLAnchorElement>('a[href]').forEach((link) => {
+          if (link.target || link.hasAttribute('data-same-tab')) return;
+          if (!/^https?:$/.test(link.protocol) || link.origin === location.origin) return;
+          link.target = '_blank';
+          link.rel = [...new Set([...link.rel.split(/\s+/).filter(Boolean), 'noopener'])].join(' ');
+        });
+      };
+      document.addEventListener('astro:page-load', outward);
+
+      // PAGE CHANGES: the line in the menu sets off at once; the page fades out
+      // while the next one is fetched, and the next one fades in (a style rule
+      // on <main> does that for every page that arrives).
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+      document.addEventListener('astro:before-preparation', (event) => {
+        markMenu(bare(event.to.pathname));
+        if (still.matches) return;
+        const load = event.loader;
+        event.loader = async () => {
+          document.documentElement.setAttribute('data-leaving', '');
+          await Promise.all([load(), new Promise((done) => setTimeout(done, 170))]);
+        };
+      });
+      // The page kind is an attribute of <html>, which a page change replaces.
+      document.addEventListener('astro:after-swap', () => {
+        const path = bare(location.pathname);
+        document.documentElement.dataset.page = path === '/' ? 'home' : path.startsWith('/network') ? 'network' : 'inner';
+      });
+    </script>
+  </body>
+</html>

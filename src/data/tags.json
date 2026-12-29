@@ -1,0 +1,155 @@
+{
+  "groups": ["Topics", "Methods", "Community"],
+  "tags": [
+    {
+      "id": "connectomics",
+      "label": "Connectomics",
+      "group": "Topics",
+      "about": "Maps, models or analyses of brain connectivity or brain networks, in any modality."
+    },
+    {
+      "id": "cortical-organization",
+      "label": "Cortical organization",
+      "group": "Topics",
+      "about": "How the cortex is organised in space: gradients, parcellations, areas, geometry, regional or hemispheric patterns."
+    },
+    {
+      "id": "lifespan",
+      "label": "Lifespan",
+      "group": "Topics",
+      "about": "Development, ageing, growth, brain age, or any change over the life course."
+    },
+    {
+      "id": "brain-and-behavior",
+      "label": "Brain and behavior",
+      "group": "Topics",
+      "about": "Relates brain measures to behaviour, cognition or personal traits, including predicting them."
+    },
+    {
+      "id": "fingerprinting",
+      "label": "Fingerprinting",
+      "group": "Topics",
+      "about": "How unique a person's brain measures are, and how well a person can be identified from them."
+    },
+    {
+      "id": "clinical-neuroscience",
+      "label": "Clinical neuroscience",
+      "group": "Topics",
+      "about": "Psychiatric and neurological conditions and mental health, such as depression, schizophrenia, dementia, epilepsy or stroke."
+    },
+    {
+      "id": "brain-stimulation",
+      "label": "Brain stimulation",
+      "group": "Topics",
+      "about": "Transcranial magnetic stimulation and other stimulation of the brain: targets, mechanisms, therapy."
+    },
+    {
+      "id": "brain-dynamics",
+      "label": "Brain dynamics",
+      "group": "Topics",
+      "about": "Neural activity over time: signalling and communication between regions, oscillations, EEG or MEG sources."
+    },
+    {
+      "id": "tractography",
+      "label": "Tractography",
+      "group": "Methods",
+      "about": "Diffusion MRI, white-matter pathways, streamlines, and structural connectivity mapped from them."
+    },
+    {
+      "id": "functional-mri",
+      "label": "Functional MRI",
+      "group": "Methods",
+      "about": "Functional MRI data or functional connectivity as a central part of the work."
+    },
+    {
+      "id": "morphometry",
+      "label": "Morphometry",
+      "group": "Methods",
+      "about": "Measures of anatomy from structural MRI: cortical thickness, volume, surface area, shape."
+    },
+    {
+      "id": "eigenmodes",
+      "label": "Eigenmodes",
+      "group": "Methods",
+      "about": "Eigenmodes, harmonics, graph spectral methods and models built on them."
+    },
+    {
+      "id": "normative-modeling",
+      "label": "Normative modeling",
+      "group": "Methods",
+      "about": "Normative models, brain charts and growth charts, and the deviations of a person from them."
+    },
+    {
+      "id": "high-resolution",
+      "label": "High resolution",
+      "group": "Methods",
+      "about": "Mapping at the level of vertices or voxels, spatial smoothing, and analyses across or free of spatial scale."
+    },
+    {
+      "id": "machine-learning",
+      "label": "Machine learning",
+      "group": "Methods",
+      "about": "Machine learning and deep learning: prediction, learned representations, generative AI."
+    },
+    {
+      "id": "statistics",
+      "label": "Statistics",
+      "group": "Methods",
+      "about": "Statistical inference, reliability, sample size and power, cluster-level inference, model comparison."
+    },
+    {
+      "id": "network-science",
+      "label": "Network science",
+      "group": "Methods",
+      "about": "Graph theory and general network methods: network measures, network models, alignment of networks."
+    },
+    {
+      "id": "computational-models",
+      "label": "Computational models",
+      "group": "Methods",
+      "about": "Mechanistic, biophysical or generative models that simulate the brain's structure or activity."
+    },
+    {
+      "id": "visualization",
+      "label": "Visualization",
+      "group": "Methods",
+      "about": "Showing brain data: visualization tools, methods and tutorials."
+    },
+    {
+      "id": "big-data",
+      "label": "Large datasets",
+      "group": "Methods",
+      "about": "Population-scale or multi-site datasets, such as UK Biobank or the Human Connectome Project, as a central resource."
+    },
+    {
+      "id": "multimodal",
+      "label": "Multimodal",
+      "group": "Methods",
+      "about": "Brings together two or more imaging modalities or kinds of data in one analysis."
+    },
+    {
+      "id": "software",
+      "label": "Software",
+      "group": "Community",
+      "about": "Presents, releases or teaches a software tool or package."
+    },
+    {
+      "id": "open-science",
+      "label": "Open science",
+      "group": "Community",
+      "about": "Open data, open code, reproducibility and open research practices."
+    },
+    {
+      "id": "education",
+      "label": "Education",
+      "group": "Community",
+      "about": "Tutorials, courses, training sessions and teaching material."
+    },
+    {
+      "id": "community",
+      "label": "Community",
+      "group": "Community",
+      "about": "The scientific community itself: organising events and hackathons, volunteering, inclusivity."
+    }
+  ]
+}

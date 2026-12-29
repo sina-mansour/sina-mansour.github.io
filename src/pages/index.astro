@@ -1,0 +1,212 @@
+---
+import { Image } from 'astro:assets';
+import Base from '../layouts/Base.astro';
+import ItemRow from '../components/ItemRow.astro';
+import Icon from '../components/Icon.astro';
+import { allItems } from '../lib/content';
+import { site, affiliations, homeProfiles } from '../data/site';
+import { directions } from '../data/directions';
+import portrait from '../assets/portrait.webp';
+import portraitDrawn from '../assets/portrait-drawn.webp';
+import tracts from '../../images/high-res-tracts.png';
+import { link } from '../lib/paths';
+
+// The picture of each direction, by the name the data file gives it.
+const pictures = import.meta.glob<{ default: ImageMetadata }>('../assets/directions/*.webp', { eager: true });
+const picture = (name: string) => pictures[`../assets/directions/${name}.webp`].default;
+
+const items = await allItems();
+const publications = items.filter((item) => item.kind === 'publication');
+// SELECTED PUBLICATIONS: a few publications are shown, drawn at random with
+// the weights of `selectionWeight` (recent work and work led by the author
+// come up more often). Every publication with a real chance is in the page;
+// the script below draws from them and then says so in the heading. Without
+// scripts the heaviest are shown.
+const SHOWN = 5;
+const candidates = publications.filter((item) => item.weight >= 0.004);
+const heaviest = new Set([...candidates].sort((a, b) => b.weight - a.weight).slice(0, SHOWN));
+---
+
+<Base>
+  <div class="home">
+    <div class="who">
+      <div class="who-head">
+        <button class="portrait" type="button" data-portrait aria-label={`Portrait of ${site.name}: switch between the photograph and the drawing`}>
+          <span class="portrait-turn">
+            <span class="portrait-waves"><canvas data-waves="portrait" aria-hidden="true"></canvas></span>
+            <Image class="portrait-side" src={portrait} alt="" width={400} height={400} loading="eager" />
+            <Image class="portrait-side portrait-back" src={portraitDrawn} alt="" width={400} height={400} loading="eager" />
+          </span>
+        </button>
+        <p class="name">{site.name}</p>
+        <p class="caption">{site.caption}</p>
+      </div>
+      <p>{site.role}</p>
+      {
+        affiliations.map((affiliation) => (
+          <p>
+            <a href={affiliation.link}>{affiliation.group}</a>
+            <span class="place">{affiliation.place}</span>
+          </p>
+        ))
+      }
+      <div class="profile-links">
+        {
+          homeProfiles.map((profile) => (
+            <a href={profile.href} rel="me noopener">
+              <Icon name={profile.icon} />
+              {profile.name}
+            </a>
+          ))
+        }
+        <a href={link('/online/')}>More</a>
+      </div>
+    </div>
+
+    <figure class="brain">
+      <Image
+        src={tracts}
+        alt="White-matter pathways of a human brain, coloured by direction, over the folded cortical surface"
+        width={640}
+        loading="eager"
+      />
+    </figure>
+
+    <div class="say">
+      <h1>A future where computational advances transform our understanding of the human brain.</h1>
+      <p>
+        The growing culture of open science, together with advances in computing and artificial intelligence, is
+        creating unprecedented opportunities to explore the complexities of the human brain.
+      </p>
+      <p>
+        Computational models can reveal the principles underlying brain organisation, map its intricate connections
+        and capture the differences that make each brain unique.
+      </p>
+      <p>
+        Understanding how these differences relate to behaviour and psychopathology could open new avenues for
+        addressing neurological and psychiatric conditions, ultimately improving mental well-being across all walks
+        of life.
+      </p>
+      <div class="routes">
+        <a href={link('/research/')}>Publications, talks and posters</a>
+        <a href={link('/resources/')}>Software, data and tutorials</a>
+        <a href={link('/about/')}>About and CV</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="section">
+    <div class="section-head">
+      <h2>Directions</h2>
+    </div>
+    <div class="directions">
+      {
+        directions.map((direction, index) => (
+          <article class="direction">
+            <div class="direction-image">
+              <canvas data-waves="card" aria-hidden="true"></canvas>
+              <Image src={picture(direction.image)} alt={direction.alt} width={720} />
+            </div>
+            <div class="direction-text">
+              <span class="direction-number">{String(index + 1).padStart(2, '0')}</span>
+              <h3>{direction.title}</h3>
+              <p>{direction.text}</p>
+              <a class="more" href={link(`/research/?kind=all&tag=${direction.tag}`)}>
+                {direction.more} →
+              </a>
+            </div>
+          </article>
+        ))
+      }
+    </div>
+  </section>
+
+  <section class="section" data-selection data-shown={SHOWN}>
+    <div class="section-head">
+      <h2 data-drawn="Randomly selected publications">Selected publications</h2>
+      <span class="section-links">
+        <button class="text-button" type="button" data-draw hidden>Pick again</button>
+        <a href={link('/research/')}>All {publications.length} publications</a>
+      </span>
+    </div>
+    <ul class="items">
+      {candidates.map((item) => <ItemRow item={item} weight hidden={!heaviest.has(item)} />)}
+    </ul>
+  </section>
+</Base>
+
+<script>
+  // SELECTED PUBLICATIONS: draw a new set on each visit, and on request. Each
+  // candidate gets the key u^(1/weight) with u random between 0 and 1, and
+  // those with the largest keys are shown: a weighted draw without repeats.
+  function draw(root: HTMLElement) {
+    const rows = [...root.querySelectorAll<HTMLElement>('[data-weight]')];
+    const shown = Number(root.dataset.shown) || 5;
+    const keyed = rows
+      .map((row) => ({ row, key: Math.random() ** (1 / Math.max(1e-6, Number(row.dataset.weight))) }))
+      .sort((a, b) => b.key - a.key);
+    const chosen = new Set(keyed.slice(0, shown).map((entry) => entry.row));
+    for (const row of rows) row.hidden = !chosen.has(row);
+  }
+  function setUp() {
+    const root = document.querySelector<HTMLElement>('[data-selection]');
+    if (!root || root.dataset.ready) return;
+    root.dataset.ready = 'true';
+    draw(root);
+    const heading = root.querySelector<HTMLElement>('[data-drawn]');
+    if (heading) heading.textContent = heading.dataset.drawn as string;
+    const button = root.querySelector<HTMLButtonElement>('[data-draw]');
+    // A new draw on request: the list fades out, changes, and fades in.
+    const list = root.querySelector<HTMLElement>('.items');
+    if (button && list) {
+      button.hidden = false;
+      button.addEventListener('click', () => {
+        if (list.hasAttribute('data-fading')) return;
+        list.setAttribute('data-fading', '');
+        const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        setTimeout(
+          () => {
+            draw(root);
+            list.removeAttribute('data-fading');
+          },
+          still ? 0 : 200,
+        );
+      });
+    }
+  }
+  document.addEventListener('astro:page-load', setUp);
+
+  // PORTRAIT: like the logo's coin it turns to its other side, from the
+  // photograph to the drawing and back: every ten seconds by itself, and
+  // when it is pointed at or pressed. Under reduced motion it does not turn
+  // by itself, and a press changes the side at once.
+  const EVERY = 10000;
+  let waiting: ReturnType<typeof setTimeout> | undefined;
+  function wait() {
+    clearTimeout(waiting);
+    if (!document.querySelector('.portrait-turn')) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    waiting = setTimeout(() => (document.hidden ? wait() : turn()), EVERY);
+  }
+  function turn() {
+    const turning = document.querySelector<HTMLElement>('.portrait-turn');
+    if (!turning) return;
+    const turns = Number(turning.dataset.turns || 0) + 1;
+    turning.dataset.turns = String(turns);
+    turning.style.setProperty('--turns', String(turns));
+    wait();
+  }
+  function setUpPortrait() {
+    const portrait = document.querySelector<HTMLElement>('[data-portrait]');
+    if (portrait && !portrait.dataset.ready) {
+      portrait.dataset.ready = 'true';
+      // A finger's touch arrives as a press only, so it turns the disc once.
+      portrait.addEventListener('pointerenter', (event) => {
+        if (event.pointerType === 'mouse') turn();
+      });
+      portrait.addEventListener('click', turn);
+    }
+    wait();
+  }
+  document.addEventListener('astro:page-load', setUpPortrait);
+</script>
