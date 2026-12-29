@@ -23,7 +23,7 @@ import '@fontsource/ubuntu/latin-ext-500.css';
 import '@fontsource/ubuntu-mono/latin-400.css';
 import '@fontsource/ubuntu-mono/latin-ext-400.css';
 import '../styles/global.css';
-import { site, menu, homeProfiles } from '../data/site';
+import { site, menu, footProfiles } from '../data/site';
 import { bare, link } from '../lib/paths';
 import Icon from '../components/Icon.astro';
 
@@ -121,7 +121,7 @@ const brain = await getImage({ src: coinBrain, width: 120 });
         <span>© {new Date().getFullYear()} {site.name}</span>
         <span class="foot-links">
           {
-            homeProfiles.map((profile) => (
+            footProfiles.map((profile) => (
               <a href={profile.href} rel="me noopener" aria-label={profile.name} title={profile.name}>
                 <Icon name={profile.icon} />
               </a>
