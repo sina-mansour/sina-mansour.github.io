@@ -1,9 +1,10 @@
 // RESOURCES: what the Resources tab lists, in three groups: software, data and
 // education. Each entry has a name, a short description, the year, and links.
-// A link that begins with a slash leads to a page of this site. `terms` is
-// a line about the licence, for entries that are not simply open source; a
-// group with `ask` ends its introduction with an invitation to get in touch
-// about newer versions. The page
+// A link that begins with a slash leads to a page of this site. `licence` is
+// the address of the licence file, for entries that are dual licensed: the
+// page then says so in a line that links to it. A group with `ask` ends its
+// introduction with an invitation to get in touch about the latest releases.
+// The page
 // shows each group newest first, whatever the order here. The software
 // entries are also listed on the Research tab, as the kind Software; their
 // tags are in item-tags.json under `software/<id>`.
@@ -13,7 +14,7 @@ export interface Resource {
   name: string;
   year: number;
   text: string;
-  terms?: string;
+  licence?: string;
   links: { label: string; href: string }[];
 }
 
@@ -24,10 +25,6 @@ export interface ResourceGroup {
   ask?: boolean;
   entries: Resource[];
 }
-
-// As the two repositories state it (read 2026-12-27).
-const dualLicence =
-  'Dual licensed: GNU AGPLv3 for non-commercial and academic use; commercial use requires a separate licence.';
 
 const doi = (id: string) => ({ label: `DOI ${id}`, href: `https://doi.org/${id}` });
 
@@ -42,7 +39,7 @@ const groups: ResourceGroup[] = [
         name: 'SpectraNorm',
         year: 2026,
         text: 'A Python package for spectral normative modeling of high-dimensional data.',
-        terms: dualLicence,
+        licence: 'https://github.com/sina-mansour/spectranorm/blob/main/LICENSE',
         links: [
           { label: 'Documentation', href: 'https://sina-mansour.github.io/spectranorm/' },
           { label: 'Paper', href: '/publication/2025-01-21' },
@@ -64,7 +61,7 @@ const groups: ResourceGroup[] = [
         id: 'connectome-spatial-smoothing',
         name: 'Connectome Spatial Smoothing',
         year: 2023,
-        text: 'Python code and sample scripts for connectome spatial smoothing (CSS), which extends spatial smoothing to connectivity matrices.',
+        text: 'Python code and sample scripts for connectome spatial smoothing (CSS).',
         links: [
           { label: 'Code', href: 'https://github.com/sina-mansour/connectome-spatial-smoothing' },
           { label: 'Paper', href: '/publication/2022-04-15' },
@@ -75,7 +72,7 @@ const groups: ResourceGroup[] = [
         id: 'high-resolution-connectome-mapping',
         name: 'High-resolution connectome mapping',
         year: 2021,
-        text: 'Python code for mapping high-resolution functional and structural connectomes, with a sample tractography script, a spin test, a variance component model and example notebooks.',
+        text: 'Python code for mapping high-resolution functional and structural connectomes.',
         links: [
           { label: 'Code', href: 'https://github.com/sina-mansour/neural-identity' },
           { label: 'Paper', href: '/publication/2021-04-01' },
@@ -86,14 +83,14 @@ const groups: ResourceGroup[] = [
   {
     id: 'data',
     title: 'Data',
-    intro: 'Datasets and pretrained models released for the community.',
+    intro: 'A collection of datasets and pretrained models shared with the research community.',
     ask: true,
     entries: [
       {
         id: 'uk-biobank-connectomes',
         name: 'UK Biobank connectomes',
         year: 2023,
-        text: 'Structural and functional connectomes for more than 40,000 UK Biobank participants, mapped at several scales and with several parcellations. The data are made available through UK Biobank under its data returns policy.',
+        text: 'A collection of structural and functional connectomes for more than 40,000 UK Biobank participants, mapped using brain parcellations at multiple spatial resolutions. The dataset is available through UK Biobank under its data returns policy.',
         links: [
           { label: 'Paper', href: '/publication/2023-12-01' },
           { label: 'Code', href: 'https://github.com/sina-mansour/UKB-connectomics' },
@@ -103,8 +100,8 @@ const groups: ResourceGroup[] = [
         id: 'snm1000-brain-charts',
         name: 'SNM1000 brain charts',
         year: 2025,
-        text: 'A pretrained spectral normative model of cortical thickness across the lifespan, fitted on more than 78,000 healthy brains from 30 neuroimaging datasets, with normative trajectories for 50 parcellation schemes.',
-        terms: dualLicence,
+        text: 'A pretrained spectral normative model of cortical thickness across the lifespan, fitted on more than 78,000 healthy brains from 30 neuroimaging datasets.',
+        licence: 'https://github.com/sina-mansour/normative_brain_charts/blob/main/LICENSE',
         links: [
           { label: 'Project site', href: 'https://sina-mansour.github.io/normative_brain_charts/' },
           { label: 'Release', href: 'https://github.com/sina-mansour/normative_brain_charts/releases/tag/v1.0' },
@@ -120,7 +117,7 @@ const groups: ResourceGroup[] = [
         id: 'high-resolution-connectomes',
         name: 'High-resolution connectomes',
         year: 2021,
-        text: 'Individual high-resolution structural and functional connectomes, with their atlas-based counterparts, produced with the mapping pipeline of the connectomic fingerprints study, and maps of neural uniqueness for six measures of the cortex.',
+        text: 'Individual structural and functional connectomes in high-resolution and atlas-based formats, alongside maps of neural uniqueness across six cortical measures.',
         links: [
           { label: 'Repository', href: 'https://github.com/sina-mansour/neural-identity' },
           { label: 'Paper', href: '/publication/2021-04-01' },
@@ -137,7 +134,7 @@ const groups: ResourceGroup[] = [
         id: 'ohbm2025-reproducible-research',
         name: 'From code to visualization: reproducible pipelines for neuroimaging research',
         year: 2025,
-        text: 'A hands-on educational course from OHBM 2025 on building reproducible neuroimaging research pipelines, from code to visualization. The material is a Jupyter Book that can be followed alone; it was also the basis of a TrainTrack session on neuroimaging data visualization with Python at OHBM Brainhack 2025.',
+        text: 'A hands-on OHBM 2025 educational course on building reproducible neuroimaging pipelines, from code to visualisation. Available as a self-paced Jupyter Book, the course also formed the basis of a TrainTrack session on neuroimaging data visualisation with Python at OHBM Brainhack 2025.',
         links: [
           { label: 'Jupyter Book', href: 'https://sina-mansour.github.io/ohbm2025-reproducible-research/intro.html' },
           { label: 'Slides', href: 'https://sina-mansour.github.io/ohbm2025-reproducible-research-slides/' },

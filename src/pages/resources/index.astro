@@ -45,7 +45,7 @@ const address = (href: string) => (href.startsWith('/') ? link(href) : href);
             {group.ask && (
               <>
                 {' '}
-                <a href={link('/online/#contact')}>Get in touch</a> to ask about the most recent versions.
+                <a href={link('/online/#contact')}>Get in touch</a> for information on the latest releases.
               </>
             )}
           </p>
@@ -58,7 +58,11 @@ const address = (href: string) => (href.startsWith('/') ? link(href) : href);
                 </div>
                 <div>
                   <p>{entry.text}</p>
-                  {entry.terms && <p class="terms">{entry.terms}</p>}
+                  {entry.licence && (
+                    <p class="terms">
+                      Dual licensed, see <a href={entry.licence}>licence</a>.
+                    </p>
+                  )}
                   <p class="row-links">
                     {entry.links.map((item) => (
                       <a href={address(item.href)}>{item.label}</a>
