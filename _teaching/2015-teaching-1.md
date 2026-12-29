@@ -8,4 +8,4 @@ date: 2015-01-01
 location: "Tehran, Iran"
 ---
 
-Lab demonstration and tutoring for the advanced c++ programming course lectured by [Prof. Matin Hashemi](http://sharif.edu/~matin/).
+Lab demonstration and tutoring for the advanced c++ programming course lectured by [Prof. Matin Hashemi](https://scholar.google.com/citations?user=kCBJNHwAAAAJ&hl=en).
