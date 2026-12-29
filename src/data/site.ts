@@ -37,8 +37,9 @@ export const menu = [
 ];
 
 // PROFILES, in the order they are listed on the Online tab. `icon` names a
-// mark in icons.ts; `home` puts the link on the home page too. An empty href
-// means the address is still to come; the entry is then left out everywhere.
+// mark in icons.ts; `home` puts the link on the home page and in the footer
+// too, `foot` in the footer only. An empty href means the address is still to
+// come; the entry is then left out everywhere.
 export const profiles = [
   {
     name: 'Google Scholar',
@@ -61,8 +62,9 @@ export const profiles = [
     name: 'LinkedIn',
     handle: 'Professional profile',
     href: 'https://www.linkedin.com/in/sina-mansour-l-a8502159/',
-    icon: 'profile',
+    icon: 'linkedin',
     home: false,
+    foot: true,
   },
   {
     name: 'NUS',
@@ -99,3 +101,4 @@ export const profiles = [
 
 export const listedProfiles = profiles.filter((profile) => profile.href);
 export const homeProfiles = listedProfiles.filter((profile) => profile.home);
+export const footProfiles = listedProfiles.filter((profile) => profile.home || profile.foot);
