@@ -10,7 +10,8 @@ export const site = {
   cv: '/files/sina_mansour_cv_recent.pdf',
   // Written the way the earlier site wrote it, so that it is not collected by machines.
   contact: 'sina [dot] mansour [dot] lakouraj [at] gmail',
-  shareImage: '/images/high-res-tracts.png',
+  // The image a page is shared with when it has none of its own (see Base.astro).
+  shareImage: '/images/share/home.jpg',
 };
 
 export const affiliations = [
@@ -56,7 +57,13 @@ export const profiles = [
     home: true,
   },
   { name: 'X', handle: '@Sina_Mansour_L', href: 'https://x.com/Sina_Mansour_L', icon: 'x', home: true },
-  { name: 'LinkedIn', handle: '', href: '', icon: 'profile', home: false },
+  {
+    name: 'LinkedIn',
+    handle: 'Professional profile',
+    href: 'https://www.linkedin.com/in/sina-mansour-l-a8502159/',
+    icon: 'profile',
+    home: false,
+  },
   {
     name: 'NUS',
     handle: 'National University of Singapore public academic profile (NUS Discovery page)',

@@ -1,4 +1,6 @@
 ---
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { ClientRouter } from 'astro:transitions';
 import { getImage } from 'astro:assets';
 import coinFace from '../assets/coin-face.webp';
@@ -31,7 +33,7 @@ interface Props {
   type?: 'website' | 'article';
 }
 
-const { title, description = site.description, image = site.shareImage, type = 'website' } = Astro.props;
+const { title, description = site.description, type = 'website' } = Astro.props;
 const pageTitle = title ? `${title} · ${site.name}` : `${site.name} · computational neuroscience`;
 // The address as visitors see it: entries have no ending, tabs end with a slash.
 let pathname = bare(Astro.url.pathname).replace(/\.html$/, '');
@@ -42,6 +44,13 @@ if (!pathname.endsWith('/') && !/^\/(publication|talks|teaching)\/./.test(pathna
 // Network page, which has a map of its own and no brain behind it; the rest.
 const pageKind = (path: string) => (path === '/' ? 'home' : path.startsWith('/network') ? 'network' : 'inner');
 const address = new URL(pathname, Astro.site).href;
+// The image a page is shared with: its own, under images/share/ and named
+// after its address (home.jpg for the home page), where there is one. They
+// are drawn by a script outside this repository, for every tab and entry.
+const shareName = pathname === '/' ? 'home' : pathname.replace(/^\/|\/$/g, '');
+const ownImage = `/images/share/${shareName}.jpg`;
+const image =
+  Astro.props.image || (existsSync(path.join(process.cwd(), ownImage)) ? ownImage : site.shareImage);
 const imageAddress = new URL(image, Astro.site).href;
 // The logo is a coin: the two pictures are its sides (see src/scripts/coin.js).
 const face = await getImage({ src: coinFace, width: 120 });
@@ -62,7 +71,9 @@ const brain = await getImage({ src: coinBrain, width: 120 });
     <meta property="og:description" content={description} />
     <meta property="og:url" content={address} />
     <meta property="og:image" content={imageAddress} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title || site.name} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={imageAddress} />
