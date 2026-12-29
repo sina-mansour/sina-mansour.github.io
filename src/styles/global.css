@@ -1667,6 +1667,10 @@ main {
   max-width: none;
   margin: 0 0 22px;
 }
+/* The invitation to get in touch follows the list of profiles closely. */
+.accounts + .section {
+  margin-top: clamp(26px, 3.2vw, 40px);
+}
 .contact {
   max-width: 44em;
   margin-top: 14px;
