@@ -78,6 +78,20 @@ export const profiles = [
     icon: 'profile',
     home: false,
   },
+  {
+    name: 'OpenAlex',
+    handle: 'Open index of publications and citations',
+    href: 'https://openalex.org/authors/a5056249695',
+    icon: 'profile',
+    home: false,
+  },
+  {
+    name: 'Semantic Scholar',
+    handle: 'Publications and citations',
+    href: 'https://www.semanticscholar.org/author/Sina-L.-Mansour/2285392824',
+    icon: 'profile',
+    home: false,
+  },
   // Not kept up to date, so not listed: give it its address back to list it again.
   // https://www.researchgate.net/profile/Sina_Mansour_Lakouraj
   { name: 'ResearchGate', handle: 'Sina Mansour Lakouraj', href: '', icon: 'profile', home: false },
