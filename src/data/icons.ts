@@ -5,8 +5,9 @@
 // Simple Icons (https://simpleicons.org, CC0 1.0). The marks themselves are
 // trademarks of their owners and are used here only to point to accounts and
 // pages on those services. `profile`, `mail`, `link` (an arrow leaving a box,
-// for a link to another site) and `wikipedia` (a plain letter W) are plain
-// drawings made for this site.
+// for a link to another site), `wikipedia` (a plain letter W) and `feed`
+// (a dot and two waves, the usual sign of a feed) are plain drawings made
+// for this site.
 
 export const icons: Record<string, string> = {
   googlescholar:
@@ -25,4 +26,5 @@ export const icons: Record<string, string> = {
     'M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2.25c-4.4 0-8.25 2.2-8.25 5.25V21h16.5v-1.5c0-3.05-3.85-5.25-8.25-5.25z',
   link: 'M13.5 3H21v7.5h-2.2V6.76l-8.02 8.02-1.56-1.56 8.02-8.02H13.5V3zM4 6.5h6.5v2.2H6.2v9.1h9.1v-4.3h2.2V20H4V6.5z',
   mail: 'M2 4.5h20v15H2v-15zm2.6 1.8 7.4 6.1 7.4-6.1H4.6zM3.8 7.9v9.8h16.4V7.9L12 14.7 3.8 7.9z',
+  feed: 'M4 3.5A16.5 16.5 0 0 1 20.5 20h-3.2A13.3 13.3 0 0 0 4 6.7V3.5zm0 6.4A10.1 10.1 0 0 1 14.1 20h-3.2A6.9 6.9 0 0 0 4 13.1V9.9zM6.3 15.4a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6z',
 };

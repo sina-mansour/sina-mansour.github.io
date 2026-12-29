@@ -25,6 +25,7 @@ import '@fontsource/ubuntu-mono/latin-ext-400.css';
 import '../styles/global.css';
 import { site, menu, homeProfiles } from '../data/site';
 import { bare, link } from '../lib/paths';
+import Icon from '../components/Icon.astro';
 
 interface Props {
   title?: string;
@@ -99,7 +100,9 @@ const brain = await getImage({ src: coinBrain, width: 120 });
           </span>
           {site.name}
         </a>
-        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
+        <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="menu" aria-label="Menu">
+          <span class="menu-lines" aria-hidden="true"></span>
+        </button>
         <nav aria-label="Main">
           <ul class="menu" id="menu">
             {menu.map((entry) => <li><a href={link(entry.href)} data-tab={entry.href}>{entry.label}</a></li>)}
@@ -117,8 +120,16 @@ const brain = await getImage({ src: coinBrain, width: 120 });
       <div class="foot-inner">
         <span>© {new Date().getFullYear()} {site.name}</span>
         <span class="foot-links">
-          {homeProfiles.map((profile) => <a href={profile.href} rel="me noopener">{profile.name}</a>)}
-          <a href={link('/feed.xml')}>RSS</a>
+          {
+            homeProfiles.map((profile) => (
+              <a href={profile.href} rel="me noopener" aria-label={profile.name} title={profile.name}>
+                <Icon name={profile.icon} />
+              </a>
+            ))
+          }
+          <a href={link('/feed.xml')} aria-label="RSS feed" title="RSS feed">
+            <Icon name="feed" />
+          </a>
         </span>
       </div>
     </footer>

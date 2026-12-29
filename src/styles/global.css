@@ -285,16 +285,54 @@ hr {
     width 0.38s cubic-bezier(0.3, 0.7, 0.2, 1),
     opacity 0.2s ease;
 }
+/* On narrow screens the menu hides behind a button of three lines, which
+   become a cross while the menu is open. */
 .menu-toggle {
   display: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-right: -9px;
+  padding: 0;
   background: none;
-  border: 1px solid #3a3f46;
+  border: 0;
   color: var(--ink);
-  font: inherit;
-  font-weight: 400;
-  font-size: 0.92rem;
-  padding: 5px 12px;
   cursor: pointer;
+}
+.menu-lines,
+.menu-lines::before,
+.menu-lines::after {
+  display: block;
+  width: 22px;
+  height: 2px;
+  background: currentColor;
+  transition:
+    transform 0.24s ease,
+    background-color 0.16s ease;
+}
+.menu-lines {
+  position: relative;
+}
+.menu-lines::before,
+.menu-lines::after {
+  content: '';
+  position: absolute;
+  left: 0;
+}
+.menu-lines::before {
+  top: -7px;
+}
+.menu-lines::after {
+  top: 7px;
+}
+.menu-toggle[aria-expanded='true'] .menu-lines {
+  background-color: transparent;
+}
+.menu-toggle[aria-expanded='true'] .menu-lines::before {
+  transform: translateY(7px) rotate(45deg);
+}
+.menu-toggle[aria-expanded='true'] .menu-lines::after {
+  transform: translateY(-7px) rotate(-45deg);
 }
 
 /* MOTION: changes are eased, never sudden. A page fades out when it is
@@ -408,11 +446,12 @@ main {
 .text-button:hover {
   color: var(--accent);
 }
+/* The foot is black like the bar on top. */
 .foot {
   position: relative;
   z-index: 1;
-  border-top: 1px solid var(--line);
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border-top: 1px solid #1c1f23;
+  background: var(--bar);
 }
 .foot-inner {
   max-width: var(--wrap);
@@ -420,15 +459,37 @@ main {
   padding: 20px var(--pad) 26px;
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px 22px;
   justify-content: space-between;
   font-size: 0.88rem;
   color: var(--muted);
 }
+/* The profiles and the feed as marks alone; each link says its name to a
+   screen reader and when pointed at. */
 .foot-links {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 18px;
+  align-items: center;
+  gap: 2px;
+  margin: -6px -8px -6px 0;
+}
+.foot-links a {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  color: var(--muted);
+  text-decoration: none;
+  border: 0;
+}
+.foot-links a:hover {
+  color: var(--accent);
+}
+.foot-links .icon {
+  width: 1.12rem;
+  height: 1.12rem;
+  margin: 0;
 }
 
 /* HOME */
@@ -1747,6 +1808,38 @@ main {
   .filter[data-kind-filter='all'][aria-pressed='true'] {
     border-color: var(--accent);
   }
+  /* Research: each group of filters is one line that scrolls sideways, its
+     name in front, so the filters take four lines and the page itself
+     scrolls up and down. The box is no scroller here: one that cannot
+     scroll would still swallow the finger's movement. */
+  .research .filters {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 8px 12px;
+    overflow: visible;
+    overscroll-behavior: auto;
+    padding-right: 0;
+  }
+  .research .filters h2 {
+    margin: 0;
+  }
+  .research .filters ul {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    /* the last filters fade out at the edge: more can be pulled in */
+    padding-right: 34px;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 34px), transparent);
+  }
+  .research .filters ul::-webkit-scrollbar {
+    display: none;
+  }
+  .research .filter {
+    flex: none;
+  }
   .about {
     grid-template-columns: 1fr;
   }
@@ -1759,8 +1852,13 @@ main {
 }
 @media (max-width: 720px) {
   .menu-toggle {
-    display: block;
+    display: grid;
     margin-left: auto;
+  }
+  /* The opened menu spans the bar, so it is placed against the bar and not
+     against the menu's own box, which is empty while the menu is closed. */
+  .bar nav {
+    position: static;
   }
   .menu {
     display: none;
