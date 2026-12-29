@@ -1,0 +1,50 @@
+# Checks once a month that the links of the site still lead somewhere:
+# builds the site and follows every link in it, outside links included.
+# A broken link makes the run fail, and GitHub then sends an email; the
+# run's summary lists what broke.
+name: Check links
+
+on:
+  schedule:
+    # 03:17 UTC on the first day of each month
+    - cron: "17 3 1 * *"
+  # Allows running this workflow by hand from the Actions tab
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install the pinned packages
+        run: npm ci
+      - name: Build with Astro
+        run: npm run build
+      - name: Check the links of the built site
+        uses: lycheeverse/lychee-action@v2
+        with:
+          # Sites that turn robots away answer 403 or 429 to a working
+          # link, so those answers count as fine; the four excluded
+          # sites refuse robots in other ways.
+          args: >-
+            --no-progress
+            --root-dir ${{ github.workspace }}/dist
+            --fallback-extensions html
+            --index-files index.html
+            --accept 200..=299,403,429
+            --max-retries 2
+            --exclude linkedin.com
+            --exclude ^https://x.com/
+            --exclude scholar.google.com
+            --exclude researchgate.net
+            dist
+          fail: true

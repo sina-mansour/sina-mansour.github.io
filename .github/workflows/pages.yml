@@ -1,13 +1,15 @@
-# Builds the site with the gem versions pinned in Gemfile.lock and deploys it
-# to GitHub Pages. Requires the repository setting
-# Settings > Pages > Build and deployment > Source: "GitHub Actions".
-name: Deploy Jekyll site to Pages
+# Builds the site with Astro, from the packages pinned in
+# package-lock.json, and deploys it to GitHub Pages. Requires the
+# repository setting Settings > Pages > Build and deployment > Source:
+# "GitHub Actions".
+name: Build and deploy the site
 
 on:
-  # Runs on pushes to the published branch
+  # A push to the published branch builds and deploys. A push to the
+  # redesign branch only builds: a rehearsal on GitHub's machines.
   push:
-    branches: ["master"]
-  # Allows running this workflow manually from the Actions tab
+    branches: ["master", "redesign"]
+  # Allows running this workflow by hand from the Actions tab
   workflow_dispatch:
 
 # Permissions the GITHUB_TOKEN needs to deploy to GitHub Pages
@@ -16,9 +18,9 @@ permissions:
   pages: write
   id-token: write
 
-# Allow one deployment at a time; let a deployment in progress finish
+# One run at a time for each branch; a deployment in progress finishes
 concurrency:
-  group: "pages"
+  group: "pages-${{ github.ref }}"
   cancel-in-progress: false
 
 jobs:
@@ -27,24 +29,24 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Setup Ruby
-        uses: ruby/setup-ruby@v1
+      - name: Setup Node
+        uses: actions/setup-node@v7
         with:
-          ruby-version: "3.4"
-          bundler-cache: true # runs 'bundle install' and caches the installed gems
-      - name: Setup Pages
-        id: pages
-        uses: actions/configure-pages@v5
-      - name: Build with Jekyll
-        # Outputs to the './_site' directory
-        run: bundle exec jekyll build --baseurl "${{ steps.pages.outputs.base_path }}"
-        env:
-          JEKYLL_ENV: production
+          node-version: "24"
+          cache: npm
+      - name: Install the pinned packages
+        run: npm ci
+      - name: Build with Astro
+        # Writes the site, with its search index, to './dist'
+        run: npm run build
       - name: Upload artifact
-        # Uploads the './_site' directory
         uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
 
   deploy:
+    # Only the published branch is deployed
+    if: github.ref == 'refs/heads/master'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
