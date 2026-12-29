@@ -52,6 +52,7 @@ const nodes = network.nodes.map((person) => {
   const card: Record<string, unknown> = {};
   if (info.known_for) card.known = info.known_for;
   if (info.about) card.about = info.about;
+  if (info.affiliation) card.place = info.affiliation;
   if (info.note) card.note = info.note;
   // Where the description already states the years, as Wikipedia's usually
   // does ("... (1707–1783)"), they are not given a second time: the two

@@ -692,7 +692,7 @@ export function startPeople(root) {
       name.append(marks);
     }
     card.append(head, name);
-    const facts = [about.years, about.about].filter(Boolean).join(' · ');
+    const facts = [about.years, about.about, about.place].filter(Boolean).join(' · ');
     if (facts) card.append(element('p', 'people-card-facts', facts));
     if (about.known) card.append(element('p', 'people-card-known', about.known));
     if (about.note) card.append(element('p', 'people-card-note', about.note));
@@ -858,7 +858,7 @@ export function startPeople(root) {
   const texts = data.nodes.map((person) => {
     const about = person.card || {};
     const titles = [...(about.papers || []), ...(about.works || [])].map((entry) => entry.title);
-    return plain([person.name, labels[person.group], about.years, about.about, about.known, about.note, ...titles, ...(person.concepts || [])].filter(Boolean).join(' '));
+    return plain([person.name, labels[person.group], about.years, about.about, about.place, about.known, about.note, ...titles, ...(person.concepts || [])].filter(Boolean).join(' '));
   });
   function light() {
     const words = plain(input?.value || '').split(' ').filter(Boolean);
