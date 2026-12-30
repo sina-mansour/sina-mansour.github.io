@@ -61,7 +61,7 @@ const nodes = network.nodes.map((person) => {
   if (!stated && years(info.born, info.died)) card.years = years(info.born, info.died);
   if (shared.length) {
     card.count = shared.length;
-    card.papers = shared.slice(0, SHOWN).map(({ id, path }) => ({ title: publications.get(id), href: link(`/${path}/`) }));
+    card.papers = shared.slice(0, SHOWN).map(({ id, path }) => ({ title: publications.get(id), href: link(`/${path}`) }));
   }
   if (info.cited) card.cited = info.cited;
   if (info.cited_works?.length) {
