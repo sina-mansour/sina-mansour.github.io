@@ -4,7 +4,7 @@ import { render } from 'astro:content';
 import Base from '../layouts/Base.astro';
 import Icon from './Icon.astro';
 import { authorsOf } from '../data/authors';
-import { fullDate, plain, summary } from '../lib/content';
+import { fullDate, monthYear, plain, summary } from '../lib/content';
 import type { Tag } from '../data/tags';
 import { link } from '../lib/paths';
 
@@ -36,7 +36,12 @@ const folded = authors ? authors.shown.length < authors.names.length : false;
 // A teaching entry dated 1 January stands for the whole year: only the year is shown.
 const date: Date = entry.data.date;
 const yearOnly = kind.startsWith('Teaching') && date.getUTCMonth() === 0 && date.getUTCDate() === 1;
-const dateText = yearOnly ? String(date.getUTCFullYear()) : fullDate(date);
+// An entry marked `day_unknown` shows its month and year.
+const dateText = yearOnly
+  ? String(date.getUTCFullYear())
+  : entry.data.day_unknown
+    ? monthYear(date)
+    : fullDate(date);
 // A publication's page says what it is in the tags Google Scholar reads:
 // title, every author in order, date, venue and DOI, all from the entry.
 const doi = /^https?:\/\/(?:dx\.)?doi\.org\/(10\..+)$/.exec(work || '')?.[1];

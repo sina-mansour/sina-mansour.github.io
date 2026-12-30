@@ -12,6 +12,9 @@ const shared = {
   title: z.string(),
   permalink: z.string(),
   date: z.coerce.date(),
+  // Set when only the month is known: `date` is then the first of that
+  // month, and the entry's page shows the month and the year.
+  day_unknown: z.boolean().optional(),
   venue: z.string(),
   tags: z.array(z.string()).optional(),
   redirect_from: z.array(z.string()).optional(),
