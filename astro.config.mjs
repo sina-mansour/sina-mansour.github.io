@@ -35,10 +35,10 @@ const base = (process.env.SITE_BASE || '/').replace(/(.)\/$/, '$1');
 // writes dist/) never changes what a running proxy preview is serving.
 const outDir = base === '/' ? './dist' : './dist-proxy';
 
-// FILE WATCHING: the folders of the earlier site are not part of this one, so
-// the development server does not watch them. WATCH_POLL=1 checks for changes
+// FILE WATCHING: the development server does not watch the folders that are
+// served as they are, nor the build output. WATCH_POLL=1 checks for changes
 // on a timer, for machines that have run out of file watchers.
-const UNWATCHED = ['_site', '_sass', '_includes', '_layouts', '_pages', '_data', 'assets', 'images', 'files', 'dist', 'dist-proxy'];
+const UNWATCHED = ['images', 'files', 'dist', 'dist-proxy'];
 
 function existingFolders() {
   let root;
