@@ -33,12 +33,34 @@ if (authors) {
   if (last < authors.names.length - 1) pieces.push({ hidden: authors.names.length - 1 - last });
 }
 const folded = authors ? authors.shown.length < authors.names.length : false;
+// A teaching entry dated 1 January stands for the whole year: only the year is shown.
+const date: Date = entry.data.date;
+const yearOnly = kind.startsWith('Teaching') && date.getUTCMonth() === 0 && date.getUTCDate() === 1;
+const dateText = yearOnly ? String(date.getUTCFullYear()) : fullDate(date);
+// A publication's page says what it is in the tags Google Scholar reads:
+// title, every author in order, date, venue and DOI, all from the entry.
+const doi = /^https?:\/\/(?:dx\.)?doi\.org\/(10\..+)$/.exec(work || '')?.[1];
+const scholar = kind === 'Publication' && authors;
+const slashDate = `${date.getUTCFullYear()}/${String(date.getUTCMonth() + 1).padStart(2, '0')}/${String(date.getUTCDate()).padStart(2, '0')}`;
 const description = summary(entry.data.excerpt || entry.body, 190) || `${kind} · ${plain(entry.data.venue)}`;
 ---
 
 <Base title={title} description={description} type="article">
+  {
+    scholar && (
+      <Fragment slot="head">
+        <meta name="citation_title" content={title} />
+        {authors.names.map((name) => (
+          <meta name="citation_author" content={name} />
+        ))}
+        <meta name="citation_publication_date" content={slashDate} />
+        {entry.data.venue && <meta name="citation_journal_title" content={plain(entry.data.venue)} />}
+        {doi && <meta name="citation_doi" content={doi} />}
+      </Fragment>
+    )
+  }
   <article class="entry">
-    <p class="entry-kind">{kind} · {fullDate(entry.data.date)}</p>
+    <p class="entry-kind">{kind} · {dateText}</p>
     <h1>{title}</h1>
     {
       authors && (

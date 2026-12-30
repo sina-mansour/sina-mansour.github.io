@@ -133,6 +133,23 @@ hr {
 .muted {
   color: var(--muted);
 }
+.skip {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 8px 14px;
+  background: var(--bar);
+  color: var(--ink);
+  border: 1px solid var(--accent);
+  transform: translateY(-200%);
+}
+.skip:focus {
+  transform: none;
+}
+main:focus {
+  outline: none;
+}
 .visually-hidden {
   position: absolute;
   width: 1px;
@@ -801,11 +818,14 @@ main {
 .item-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px 12px;
-  margin-top: 4px;
+  gap: 0 12px;
+  margin-top: 2px;
   font-size: 0.82rem;
 }
 .item-tags a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
   color: var(--muted);
   text-decoration: none;
 }
@@ -938,6 +958,16 @@ main {
   margin-top: 22px;
   align-items: start;
 }
+/* The filters come first in the page, for the keyboard; here they are put
+   on the right of the list. */
+.research > .filters {
+  grid-column: 2;
+  grid-row: 1;
+}
+.research > .research-list {
+  grid-column: 1;
+  grid-row: 1;
+}
 .filters {
   position: sticky;
   top: calc(var(--bar-height) + var(--top-height, 110px) + 20px);
@@ -1018,8 +1048,12 @@ main {
   font-size: 0.84em;
   color: var(--muted);
 }
-.filter[data-empty] {
-  opacity: 0.42;
+.filter[data-empty],
+.filter[data-empty] .n {
+  color: #8f949a;
+}
+.filter[data-empty] > span:first-child::before {
+  opacity: 0.45;
 }
 .clear {
   margin-left: 6px;
@@ -1741,7 +1775,7 @@ main {
   font-family: var(--mono);
   font-size: 0.95em;
   color: var(--ink);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .note {
   border-left: 2px solid var(--line);
@@ -1780,6 +1814,11 @@ main {
 @media (max-width: 860px) {
   .research {
     grid-template-columns: 1fr;
+  }
+  .research > .filters,
+  .research > .research-list {
+    grid-column: auto;
+    grid-row: auto;
   }
   .filters {
     position: static;

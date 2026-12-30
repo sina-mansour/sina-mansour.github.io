@@ -1,0 +1,17 @@
+---
+// PERSON DATA: who the site is about, in the form search engines read
+// (schema.org, JSON-LD). Everything in it is taken from src/data/site.ts.
+import { site, affiliations, listedProfiles } from '../data/site';
+
+const person = {
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: site.name,
+  url: new URL('/', Astro.site).href,
+  jobTitle: site.role,
+  affiliation: affiliations.map((entry) => ({ '@type': 'CollegeOrUniversity', name: entry.place })),
+  sameAs: listedProfiles.map((profile) => profile.href),
+};
+---
+
+<script type="application/ld+json" is:inline set:html={JSON.stringify(person)} />

@@ -378,13 +378,20 @@ export function startNetwork(canvas) {
     context.globalAlpha = 1;
   }
 
+  // The network drifts slowly: about thirty pictures a second look the same
+  // as sixty and ask half the work of the processor. A screen that offers
+  // sixty gives every second one; the small allowance keeps a frame that
+  // arrives a moment early from being skipped as well.
+  const FRAME_GAP = 1000 / 30 - 3;
   function frame(now) {
     if (!running) return;
-    const dt = Math.min(0.04, Math.max(0.001, (now - last) / 1000));
-    last = now;
-    clock += dt;
-    step(dt);
-    draw();
+    if (now - last >= FRAME_GAP) {
+      const dt = Math.min(0.04, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      clock += dt;
+      step(dt);
+      draw();
+    }
     requestAnimationFrame(frame);
   }
 
