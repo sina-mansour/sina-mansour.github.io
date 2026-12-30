@@ -27,6 +27,10 @@ npm run build    # the site, with its search index, in dist/
 
 A push to `master` builds the site and publishes it (`.github/workflows/pages.yml`). A push to `preview` only builds. Once a month a second workflow follows the site's links and reports broken ones.
 
+## Licence
+
+The code is under the MIT License and the texts under CC BY 4.0; pictures and material from publications are not covered. The details are in [LICENSE](LICENSE).
+
 ## History
 
 Until December 2026 the site was built with Jekyll from the [Academic Pages](https://academicpages.github.io/) template. That version is kept as the tag `jekyll-final`.
