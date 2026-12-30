@@ -6,22 +6,25 @@ import { getImage } from 'astro:assets';
 import coinFace from '../assets/coin-face.webp';
 import coinBrain from '../assets/coin-brain.webp';
 // Fonts are served from the site itself: the Latin and extended Latin parts of each.
-import '@fontsource/gentium-book-plus/latin-400.css';
+// The extended part comes first on purpose. Both claim the space, and the rule
+// written last wins: with Latin last, the larger extended files are fetched
+// only by a page that has a letter of theirs.
 import '@fontsource/gentium-book-plus/latin-ext-400.css';
-import '@fontsource/gentium-book-plus/latin-400-italic.css';
+import '@fontsource/gentium-book-plus/latin-400.css';
 import '@fontsource/gentium-book-plus/latin-ext-400-italic.css';
-import '@fontsource/gentium-book-plus/latin-700.css';
+import '@fontsource/gentium-book-plus/latin-400-italic.css';
 import '@fontsource/gentium-book-plus/latin-ext-700.css';
-import '@fontsource/ubuntu/latin-300.css';
+import '@fontsource/gentium-book-plus/latin-700.css';
 import '@fontsource/ubuntu/latin-ext-300.css';
-import '@fontsource/ubuntu/latin-300-italic.css';
+import '@fontsource/ubuntu/latin-300.css';
 import '@fontsource/ubuntu/latin-ext-300-italic.css';
-import '@fontsource/ubuntu/latin-400.css';
+import '@fontsource/ubuntu/latin-300-italic.css';
 import '@fontsource/ubuntu/latin-ext-400.css';
-import '@fontsource/ubuntu/latin-500.css';
+import '@fontsource/ubuntu/latin-400.css';
 import '@fontsource/ubuntu/latin-ext-500.css';
-import '@fontsource/ubuntu-mono/latin-400.css';
+import '@fontsource/ubuntu/latin-500.css';
 import '@fontsource/ubuntu-mono/latin-ext-400.css';
+import '@fontsource/ubuntu-mono/latin-400.css';
 import '../styles/global.css';
 import { site, menu, footProfiles } from '../data/site';
 import { bare, link } from '../lib/paths';
