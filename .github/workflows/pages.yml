@@ -6,9 +6,9 @@ name: Build and deploy the site
 
 on:
   # A push to the published branch builds and deploys. A push to the
-  # redesign branch only builds: a rehearsal on GitHub's machines.
+  # preview branch only builds: a rehearsal on GitHub's machines.
   push:
-    branches: ["master", "redesign"]
+    branches: ["master", "preview"]
   # Allows running this workflow by hand from the Actions tab
   workflow_dispatch:
 
