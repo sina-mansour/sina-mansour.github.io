@@ -12,8 +12,8 @@ order: 2
 * 2022: Project Instigator (Cerebro); [Brainhack Global 2022 (Australasia Hub)](https://brainhack-aus.github.io/global2022/)
 * 2022: Hackathon Organizer; [Brainhack Global 2022 (Australasia Hub)](https://brainhack-aus.github.io/global2022/)
 * 2021: Q&A co-host (volunteer); [OHBM Brainhack 2021](https://ohbm.github.io/hackathon2021/)
-* 2020--2021: Chair; [IEEE student branch at The University of Melbourne](https://edu.ieee.org/au-unimelb/)
+* 2020--2021: Chair; IEEE student branch at The University of Melbourne
 * 2020: Traintrack tutor; [OHBM Brainhack 2020](https://ohbm.github.io/hackathon2020/)
 * 2020: Victorian Section Ambassador; [IEEEXtreme](https://ieeextreme.org/) 14.0 Programming competition
-* 2019--2020: Vice-chair; [IEEE student branch at The University of Melbourne](https://edu.ieee.org/au-unimelb/)
-* 2018--2019: Secretary; [IEEE student branch at The University of Melbourne](https://edu.ieee.org/au-unimelb/)
+* 2019--2020: Vice-chair; IEEE student branch at The University of Melbourne
+* 2018--2019: Secretary; IEEE student branch at The University of Melbourne
