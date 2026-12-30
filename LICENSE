@@ -1,6 +1,29 @@
-The MIT License (MIT)
+Copyright (c) Sina Mansour L.
 
-Copyright (c) 2016 Michael Rose
+This repository is the source of https://sina-mansour.github.io/. It may be
+reused on the terms below. In short: the code under the MIT License, the
+texts under CC BY 4.0, and a few things are kept back or are not mine to
+license.
+
+
+1. Texts: CC BY 4.0
+
+The texts written for the site (the pages under src/, the descriptions of the
+entries in _publications/, _talks/ and _teaching/, and this repository's
+documentation) are licensed under the Creative Commons Attribution 4.0
+International License:
+
+    https://creativecommons.org/licenses/by/4.0/
+
+To give credit, name the author and the site:
+"Sina Mansour L., https://sina-mansour.github.io/".
+
+
+2. Code: MIT License
+
+The code of the site (the layouts, components, pages, styles and scripts
+under src/, astro.config.mjs and the workflows under .github/) is licensed
+under the MIT License:
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -19,3 +42,26 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+3. Not covered by the two licences above
+
+- Pictures: the photographs and drawings of me, the logo, the share images
+  and the other images under images/ and src/assets/. All rights reserved;
+  please ask if you would like to use one.
+- Abstracts, figures and documents of publications, in _publications/ and
+  files/, stay under the terms of the publications themselves, with their
+  authors and publishers.
+- The names and marks of services drawn in src/data/icons.ts are trademarks
+  of their owners. The drawings of those marks come from Simple Icons
+  (https://simpleicons.org, CC0 1.0).
+- src/data/brain.json is derived from the Schaefer 2018 parcellation in the
+  CBIG repository, Copyright (c) 2016 Computational Brain Imaging Group
+  (CBIG), MIT License; the file carries the notice.
+- The colour table in src/scripts/colourmap.js is taken from the colorcet
+  project and stays under that project's terms.
+- The author lists (src/data/authors.json) and the data about other people
+  on the Network page (src/data/network.json) are compiled from public
+  records and are not mine to license.
+- The fonts are not part of this repository; they are installed from the
+  Fontsource packages named in package.json, each under its own licence.
