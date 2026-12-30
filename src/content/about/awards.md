@@ -16,5 +16,4 @@ order: 3
 * 2019: Awarded a GSA grant to support the Programming for Neuroimaging Data Analysis (PNDA) workshop series under [SONR](https://gsa.unimelb.edu.au/grad-group/students-of-neuropsychiatry-research-sonr/) (In collaboration with D. Rakesh, Amount funded: $200)
 * 2018: Melbourne Research Scholarship for postgraduate research
 * 2017: 2nd among participants in nationwide graduate university entrance exam for master's degree in computer sciences
-* 23rd in the IEEEXtreme 9.0 worldwide programming contest as a member of team CoDeFX (3rd
-in Iran)
+* 2015: 23rd in the IEEEXtreme 9.0 worldwide programming contest as a member of team CoDeFX (3rd in Iran)
