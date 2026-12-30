@@ -86,9 +86,11 @@ const brain = await getImage({ src: coinBrain, width: 120 });
     <link rel="apple-touch-icon" sizes="180x180" href={link('/images/apple-touch-icon.png')} />
     <link rel="alternate" type="application/rss+xml" title={site.name} href={link('/feed.xml')} />
     <link rel="sitemap" href={link('/sitemap-index.xml')} />
+    <slot name="head" />
     <ClientRouter />
   </head>
   <body>
+    <a class="skip" href="#content">Skip to the content</a>
     <canvas id="ground" aria-hidden="true" transition:persist="ground"></canvas>
     <canvas id="net" aria-hidden="true" transition:persist="net"></canvas>
 
@@ -115,7 +117,7 @@ const brain = await getImage({ src: coinBrain, width: 120 });
       </div>
     </header>
 
-    <main data-pagefind-body>
+    <main id="content" tabindex="-1" data-pagefind-body>
       <slot />
     </main>
 
@@ -191,6 +193,21 @@ const brain = await getImage({ src: coinBrain, width: 120 });
       document.addEventListener('astro:page-load', () => {
         markMenu();
         closeMenu();
+        // The bar is carried from page to page, and the keyboard's place with
+        // it: after a move from the bar, the next Tab should start in the new
+        // page, not at the next tab of the menu.
+        if (document.activeElement?.closest('header.bar')) {
+          document.querySelector<HTMLElement>('main')?.focus({ preventScroll: true });
+        }
+      });
+      const menuOpen = () => document.getElementById('menu')?.hasAttribute('data-open');
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape' || !menuOpen()) return;
+        closeMenu();
+        document.querySelector<HTMLElement>('.menu-toggle')?.focus();
+      });
+      document.addEventListener('click', (event) => {
+        if (menuOpen() && !(event.target as Element).closest('header.bar')) closeMenu();
       });
       window.addEventListener('resize', placeMarker);
       document.fonts?.ready.then(placeMarker);

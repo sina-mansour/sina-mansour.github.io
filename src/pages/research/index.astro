@@ -9,9 +9,7 @@ const years = [...new Set(items.map((item) => item.year))];
 const kinds = (Object.keys(kindLabels) as Kind[]).filter((kind) => items.some((item) => item.kinds.includes(kind)));
 const count = (test: (item: (typeof items)[number]) => boolean) => items.filter(test).length;
 const usedTags = tags.filter((tag) => items.some((item) => item.tags.includes(tag)));
-// The list opens on publications; the script below applies any other choice.
-const first: Kind = 'publication';
-const shownFirst = count((item) => item.kinds.includes(first));
+// The list opens on everything; the script below applies the choice in the address.
 ---
 
 <Base
@@ -29,47 +27,21 @@ const shownFirst = count((item) => item.kinds.includes(first));
         <label class="search">
           <span class="visually-hidden">Search publications, talks, posters, workshops and software</span>
           <input type="search" placeholder="Search titles, venues and abstracts" autocomplete="off" data-search />
-          <span class="search-count" data-count aria-live="polite">{shownFirst} of {items.length}</span>
+          <span class="search-count" data-count aria-live="polite">{items.length} items</span>
         </label>
-        <button class="order" type="button" data-order-toggle aria-label="Change the order of the list">
-          <span data-order-label>Newest first</span>
+        <button class="order" type="button" data-order-toggle title="Change the order of the list">
+          <span class="visually-hidden">Order: </span><span data-order-label>Newest first</span>
         </button>
       </div>
-      <div class="chosen" data-chosen aria-label="Filters in use">
-        <button class="chip" type="button" data-kind={first} aria-label={`Remove the filter ${kindLabels[first].many}`}>
-          <span>{kindLabels[first].many}</span>
-          <span class="x" aria-hidden="true">×</span>
-        </button>
-      </div>
+      <div class="chosen" data-chosen role="group" aria-label="Filters in use"></div>
     </div>
 
     <div class="research">
-      <div>
-        <div data-results>
-          {
-            years.map((year) => {
-              const ofYear = items.filter((item) => item.year === year);
-              return (
-                <section data-year-group hidden={!ofYear.some((item) => item.kinds.includes(first))}>
-                  <h2 class="year">{year}</h2>
-                  <ul class="items">
-                    {ofYear.map((item) => (
-                      <ItemRow item={item} filterable hidden={!item.kinds.includes(first)} />
-                    ))}
-                  </ul>
-                </section>
-              );
-            })
-          }
-        </div>
-        <p class="none" data-none hidden>Nothing matches. Try fewer words or remove a filter.</p>
-      </div>
-
       <aside class="filters" aria-label="Filters">
         <h2>Kind</h2>
         <ul>
           <li>
-            <button class="filter" type="button" data-kind-filter="all" aria-pressed="false">
+            <button class="filter" type="button" data-kind-filter="all" aria-pressed="true">
               <span>Everything</span>
               <span class="n">{items.length}</span>
             </button>
@@ -77,7 +49,7 @@ const shownFirst = count((item) => item.kinds.includes(first));
           {
             kinds.map((kind) => (
               <li>
-                <button class="filter" type="button" data-kind-filter={kind} aria-pressed={String(kind === first)}>
+                <button class="filter" type="button" data-kind-filter={kind} aria-pressed="false">
                   <span>{kindLabels[kind].many}</span>
                   <span class="n">{count((item) => item.kinds.includes(kind))}</span>
                 </button>
@@ -105,6 +77,27 @@ const shownFirst = count((item) => item.kinds.includes(first));
           ))
         }
       </aside>
+
+      <div class="research-list">
+        <div data-results>
+          {
+            years.map((year) => {
+              const ofYear = items.filter((item) => item.year === year);
+              return (
+                <section data-year-group>
+                  <h2 class="year">{year}</h2>
+                  <ul class="items">
+                    {ofYear.map((item) => (
+                      <ItemRow item={item} filterable />
+                    ))}
+                  </ul>
+                </section>
+              );
+            })
+          }
+        </div>
+        <p class="none" data-none hidden>Nothing matches. Try fewer words or remove a filter.</p>
+      </div>
     </div>
   </div>
   <noscript>
@@ -121,10 +114,11 @@ const shownFirst = count((item) => item.kinds.includes(first));
   // RESEARCH FILTER: search words, one kind and any number of tags narrow the
   // list, and the list can be turned oldest first. The choice is kept in the
   // address so a view can be shared. Without a choice the list shows
-  // publications; `kind=all` shows everything.
+  // everything (`kind=all`, which older links carry, says the same); a kind
+  // or tag the page does not know is left out.
   import { bare, link } from '../../lib/paths';
 
-  const FIRST_KIND = 'publication';
+  const FIRST_KIND = 'all';
 
   // The full-text index exists only in a built site; without it the search
   // covers titles, venues, summaries and tags.
@@ -161,10 +155,14 @@ const shownFirst = count((item) => item.kinds.includes(first));
     const labelOf = (button: HTMLElement | undefined) => button?.querySelector('span')?.textContent || '';
 
     const params = new URLSearchParams(location.search);
+    const known = (buttons: HTMLElement[], key: 'kindFilter' | 'tagFilter') => new Set(buttons.map((button) => button.dataset[key]));
+    const kinds = known(kindButtons, 'kindFilter');
+    const tagIds = known(tagButtons, 'tagFilter');
+    const askedKind = params.get('kind') || FIRST_KIND;
     const state = {
       query: params.get('q') || '',
-      kind: params.get('kind') || FIRST_KIND,
-      tags: new Set((params.get('tag') || '').split(',').filter(Boolean)),
+      kind: kinds.has(askedKind) ? askedKind : FIRST_KIND,
+      tags: new Set((params.get('tag') || '').split(',').filter((tag) => tagIds.has(tag))),
       oldestFirst: params.get('order') === 'oldest',
     };
     let hits: Set<string> | undefined;
@@ -200,8 +198,11 @@ const shownFirst = count((item) => item.kinds.includes(first));
       cross.textContent = '×';
       button.append(name, cross);
       button.addEventListener('click', () => {
+        // The chip is about to go: the keyboard moves on to the search field.
+        const held = document.activeElement === button;
         remove();
         show();
+        if (held) input.focus({ preventScroll: true });
       });
       return button;
     };
@@ -236,6 +237,7 @@ const shownFirst = count((item) => item.kinds.includes(first));
           input.value = '';
           hits = undefined;
           show();
+          input.focus({ preventScroll: true });
         });
         chosen.append(all);
       }

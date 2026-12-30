@@ -3,9 +3,9 @@ title: "Introduction to Data Analytics & Machine Learning"
 collection: teaching
 type: "Workshop"
 permalink: /teaching/2021-teaching-5
-venue: "IWMLDA, Online"
+venue: "IWMLDA"
 date: 2021-03-13
-location: "IWMLDA"
+location: "Online"
 ---
 
 Presented a two-hour session on Introduction to Data Analytics & Machine Learning as part of the International Workshop on Machine Learning for Data Analytics, [IWMLDA](https://sites.google.com/view/iwtmlda-2021/home?authuser=0).

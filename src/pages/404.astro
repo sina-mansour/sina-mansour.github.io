@@ -11,4 +11,13 @@ import { link } from '../lib/paths';
       is listed under <a href={link('/research/')}>Research</a>, and the <a href={link('/')}>home page</a> leads to the rest.
     </p>
   </div>
+  <script is:inline>
+    // A SLASH TOO MANY: entries live at addresses without a slash at the end
+    // (/publication/2026-04-14). An address that was given one is tried again
+    // without it, once; if that is not a page either, this page stays.
+    (() => {
+      const { pathname, search, hash } = location;
+      if (pathname.length > 1 && pathname.endsWith('/')) location.replace(pathname.replace(/\/+$/, '') + search + hash);
+    })();
+  </script>
 </Base>
