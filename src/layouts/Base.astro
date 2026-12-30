@@ -26,7 +26,7 @@ import '@fontsource/ubuntu/latin-500.css';
 import '@fontsource/ubuntu-mono/latin-ext-400.css';
 import '@fontsource/ubuntu-mono/latin-400.css';
 import '../styles/global.css';
-import { site, menu, footProfiles } from '../data/site';
+import { site, menu, footProfiles, listedProfiles } from '../data/site';
 import { bare, link } from '../lib/paths';
 import Icon from '../components/Icon.astro';
 
@@ -34,6 +34,7 @@ interface Props {
   title?: string;
   description?: string;
   image?: string;
+  imageAlt?: string;
   type?: 'website' | 'article';
 }
 
@@ -56,6 +57,12 @@ const ownImage = `/images/share/${shareName}.jpg`;
 const image =
   Astro.props.image || (existsSync(path.join(process.cwd(), ownImage)) ? ownImage : site.shareImage);
 const imageAddress = new URL(image, Astro.site).href;
+// What the image shows, for those who cannot see it. Nearly every share
+// image is the page's name or title beside a drawing of the site's owner; a
+// page whose image is something else says so itself.
+const imageAlt = Astro.props.imageAlt || `“${title || site.name}” written beside a drawing of ${site.name}`;
+// The account on X that cards there are credited to, where one is listed.
+const xHandle = listedProfiles.find((profile) => profile.name === 'X')?.handle;
 // The logo is a coin: the two pictures are its sides (see src/scripts/coin.js).
 const face = await getImage({ src: coinFace, width: 120 });
 const brain = await getImage({ src: coinBrain, width: 120 });
@@ -77,10 +84,14 @@ const brain = await getImage({ src: coinBrain, width: 120 });
     <meta property="og:image" content={imageAddress} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={imageAlt} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title || site.name} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={imageAddress} />
+    <meta name="twitter:image:alt" content={imageAlt} />
+    {xHandle && <meta name="twitter:site" content={xHandle} />}
+    {xHandle && <meta name="twitter:creator" content={xHandle} />}
     <link rel="icon" type="image/png" sizes="32x32" href={link('/images/favicon-32x32.png')} transition:persist="icon-32" />
     <link rel="icon" type="image/png" sizes="16x16" href={link('/images/favicon-16x16.png')} transition:persist="icon-16" />
     <link rel="apple-touch-icon" sizes="180x180" href={link('/images/apple-touch-icon.png')} />

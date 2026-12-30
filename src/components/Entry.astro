@@ -42,7 +42,7 @@ const dateText = yearOnly ? String(date.getUTCFullYear()) : fullDate(date);
 const doi = /^https?:\/\/(?:dx\.)?doi\.org\/(10\..+)$/.exec(work || '')?.[1];
 const scholar = kind === 'Publication' && authors;
 const slashDate = `${date.getUTCFullYear()}/${String(date.getUTCMonth() + 1).padStart(2, '0')}/${String(date.getUTCDate()).padStart(2, '0')}`;
-const description = summary(entry.data.excerpt || entry.body, 190) || `${kind} · ${plain(entry.data.venue)}`;
+const description = summary(entry.data.excerpt || entry.body, 160) || `${kind} · ${plain(entry.data.venue)}`;
 ---
 
 <Base title={title} description={description} type="article">
